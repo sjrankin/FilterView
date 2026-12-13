@@ -58,6 +58,17 @@ extension MainUI
         }
     }
 
+    /// Asks where to save a finished recording of a 3D view. The last recording's file is deleted.
+    func OfferMovie(_ File: URL)
+    {
+        if let Old = LastMovie
+        {
+            try? FileManager.default.removeItem(at: Old.File)
+        }
+        LastMovie = RecordedMovie(File: File)
+        ShowMovieExporter = true
+    }
+
     /// Saves the newest live video frame, as filtered by the running filter, as a PNG, so the saved frame is what is on screen.
     func SaveLiveFrame()
     {

@@ -141,7 +141,8 @@ struct MainUI: View
                           CameraFailure: CameraFailure,
                           OnRetryCamera: { CameraAttempt += 1 },
                           LiveScreen: LiveScreen,
-                          OnViewport: { Viewport = $0 })
+                          OnViewport: { Viewport = $0 },
+                          OnMovie: OfferMovie)
                     .overlay(alignment: .topTrailing)
                     {
                         if !ShowControls

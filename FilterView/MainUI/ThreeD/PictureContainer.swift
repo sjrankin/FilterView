@@ -34,6 +34,8 @@ struct PictureContainer<Content: View>: View
     var Options: [String: String]?
     var RenderedCount: Int
     var OnPose: ([String: String]) -> Void
+    var Screen: ReliefLiveScreen? = nil
+    var OnMovie: (URL) -> Void = { _ in }
     @ViewBuilder var Inner: () -> Content
 
     var body: some View
@@ -41,7 +43,8 @@ struct PictureContainer<Content: View>: View
         if IsRelief
         {
             ReliefViewport(Source: Source, SourceID: SourceID, LiveSize: LiveSize, LiveFrame: LiveFrame, OnFlight: OnFlight,
-                           Options: Options, RenderedCount: RenderedCount, OnPose: OnPose, Inner: Inner)
+                           Options: Options, RenderedCount: RenderedCount, OnPose: OnPose,
+                           Screen: Screen, OnMovie: OnMovie, Inner: Inner)
         }
         else
         {

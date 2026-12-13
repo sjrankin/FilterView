@@ -31,7 +31,8 @@ struct ReliefSoundView: View
     /// Called once the picture with these options is on screen.
     var OnRendered: () -> Void
     var OnHistogram: ((ColorHistogram?) -> Void)? = nil
-    @State private var Screen = ReliefLiveScreen()
+    /// Draws the picture. Held by the parent, which records from it.
+    var Screen: ReliefLiveScreen
 
     private struct Job: Equatable
     {

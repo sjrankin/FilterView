@@ -41,9 +41,14 @@ struct ReliefViewport<Content: View>: View
     var RenderedCount: Int
     /// Called with the camera's options when it has been moved.
     var OnPose: ([String: String]) -> Void
+    /// What is drawing the view, if it is drawn directly.
+    var Screen: ReliefLiveScreen? = nil
+    /// Called with a recording of the view when it is stopped.
+    var OnMovie: (URL) -> Void = { _ in }
     @ViewBuilder var Inner: () -> Content
 
     @State private var Model = ReliefViewportModel()
+    @State private var Recorder = ReliefRecorder()
     @State private var ViewSize = CGSize.zero
     @State private var ImageSize = CGSize(width: 16, height: 9)
     /// The pending save after a scroll or pinch, which may not say when it ends.
@@ -88,6 +93,19 @@ struct ReliefViewport<Content: View>: View
                             StartTour()
                         }
                     }
+                    Button(Recorder.IsRecording ? "Stop Recording" : "Record",
+                           systemImage: Recorder.IsRecording ? "stop.circle.fill" : "record.circle")
+                    {
+                        if Recorder.IsRecording
+                        {
+                            FinishRecording()
+                        }
+                        else
+                        {
+                            Recorder.Start(Preview: { [Model] in Model.Preview })
+                        }
+                    }
+                    .tint(Recorder.IsRecording ? .red : nil)
                     Button("Reset View", systemImage: "arrow.counterclockwise")
                     {
                         Handle(.Reset)
@@ -103,8 +121,20 @@ struct ReliefViewport<Content: View>: View
                 ViewSize = $0
                 Model.Viewport = ReliefViewportSize(Points: $0, Scale: DisplayScale)
             }
+            .onChange(of: FeedKey(SourceID: SourceID, Options: Options, ViewSize: ViewSize, Screen: Screen.map(ObjectIdentifier.init)),
+                      initial: true)
+            {
+                Recorder.Current = ReliefRecorder.Feed(Source: Source, SourceID: SourceID, Options: Options,
+                                                       Viewport: ReliefViewportSize(Points: ViewSize, Scale: DisplayScale),
+                                                       Screen: Screen)
+            }
             .onDisappear
             {
+                // Leaving the view ends a recording, which is still offered for saving.
+                if Recorder.IsRecording
+                {
+                    FinishRecording()
+                }
                 if Model.IsTouring
                 {
                     Model.CancelTour()
@@ -146,6 +176,30 @@ struct ReliefViewport<Content: View>: View
                     Model.ClearPreview()
                 }
             }
+    }
+
+    /// What changes the recorder's feed.
+    private struct FeedKey: Equatable
+    {
+        var SourceID: UUID
+        var Options: [String: String]?
+        var ViewSize: CGSize
+        var Screen: ObjectIdentifier?
+    }
+
+    private func FinishRecording()
+    {
+        Task
+        {
+            do
+            {
+                OnMovie(try await Recorder.Stop())
+            }
+            catch
+            {
+                print("Recording the 3D view failed: \(error)")
+            }
+        }
     }
 
     private func Handle(_ Gesture: ReliefGesture)

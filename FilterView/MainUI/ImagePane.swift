@@ -61,6 +61,10 @@ struct ImagePane: View
     @Environment(BatchModel.self) private var Batch
     @Environment(\.displayScale) private var DisplayScale
     @State private var Viewport: ReliefViewportSize? = nil
+    /// Draws a still picture whose heights follow the sound.
+    @State private var SoundScreen = ReliefLiveScreen()
+    /// Called with a recording made of a 3D view.
+    var OnMovie: (URL) -> Void = { _ in }
     /// Counts the filtered images drawn, which tells a 3D view that its full picture is ready.
     @State private var RenderedCount = 0
 
@@ -93,7 +97,8 @@ struct ImagePane: View
                 // Live video. Frames are filtered as they arrive (see `RunLiveVideo`), so this just shows them.
                 PictureContainer(IsRelief: IsRelief && (LiveImage != nil || LiveScreen?.IsShowing == true), Source: nil, SourceID: SourceID, LiveSize: LiveSize,
                                  LiveFrame: LiveFrame, OnFlight: OnFlight,
-                                 Options: Selection?.Options, RenderedCount: RenderedCount, OnPose: OnPose)
+                                 Options: Selection?.Options, RenderedCount: RenderedCount, OnPose: OnPose,
+                                 Screen: LiveScreen, OnMovie: OnMovie)
                 {
                     if let LiveScreen,
                        LiveScreen.IsShowing
@@ -145,7 +150,8 @@ struct ImagePane: View
                     else
                     {
                         PictureContainer(IsRelief: IsRelief, Source: SourceImage, SourceID: SourceID, Options: Selection?.Options,
-                                         RenderedCount: RenderedCount, OnPose: OnPose)
+                                         RenderedCount: RenderedCount, OnPose: OnPose,
+                                         Screen: FollowsSound ? SoundScreen : nil, OnMovie: OnMovie)
                         {
                             if FollowsSound
                             {
@@ -156,7 +162,7 @@ struct ImagePane: View
                                                     RenderedCount += 1
                                                     OnRendered(nil)
                                                 },
-                                                OnHistogram: OnHistogram)
+                                                OnHistogram: OnHistogram, Screen: SoundScreen)
                             }
                             else
                             {
