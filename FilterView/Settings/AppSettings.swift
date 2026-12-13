@@ -50,6 +50,47 @@ final class AppSettings
         }
     }
 
+    static let MirrorCameraKey = "Settings.MirrorCamera"
+    static let FlipVerticalKey = "Settings.FlipVertical"
+    static let CameraIDKey = "Settings.CameraID"
+    static let ShowFrameRateKey = "Settings.ShowFrameRate"
+
+    /// True if the camera's picture is turned left to right, as in a mirror.
+    var MirrorCamera: Bool
+    {
+        didSet
+        {
+            Defaults.set(MirrorCamera, forKey: AppSettings.MirrorCameraKey)
+        }
+    }
+
+    /// True if pictures from every source are turned upside down.
+    var FlipVertical: Bool
+    {
+        didSet
+        {
+            Defaults.set(FlipVertical, forKey: AppSettings.FlipVerticalKey)
+        }
+    }
+
+    /// The unique ID of the camera to use. Empty is the system's choice.
+    var CameraID: String
+    {
+        didSet
+        {
+            Defaults.set(CameraID, forKey: AppSettings.CameraIDKey)
+        }
+    }
+
+    /// True to show the frames per second of live video and moving 3D views over the image.
+    var ShowFrameRate: Bool
+    {
+        didSet
+        {
+            Defaults.set(ShowFrameRate, forKey: AppSettings.ShowFrameRateKey)
+        }
+    }
+
     @ObservationIgnored private let Defaults: UserDefaults
 
     /// - Parameter Defaults: Where the settings are kept.
@@ -58,6 +99,10 @@ final class AppSettings
         self.Defaults = Defaults
         // A value that is missing, or that a later version wrote and this one does not know, is the default.
         ImageBackground = Defaults.string(forKey: AppSettings.ImageBackgroundKey).flatMap{ImageBackgrounds(rawValue: $0)} ?? .Checkerboard
+        MirrorCamera = Defaults.bool(forKey: AppSettings.MirrorCameraKey)
+        FlipVertical = Defaults.bool(forKey: AppSettings.FlipVerticalKey)
+        CameraID = Defaults.string(forKey: AppSettings.CameraIDKey) ?? ""
+        ShowFrameRate = Defaults.bool(forKey: AppSettings.ShowFrameRateKey)
         let SavedSize = Defaults.integer(forKey: SVGImageLoader.RenderSizeKey)
         SVGRenderSize = SavedSize == 0 ? SVGImageLoader.DefaultRenderSize
             : min(max(SavedSize, SVGImageLoader.RenderSizes.lowerBound), SVGImageLoader.RenderSizes.upperBound)

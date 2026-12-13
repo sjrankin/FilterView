@@ -20,6 +20,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension MainUI
 {
@@ -28,7 +29,8 @@ extension MainUI
     func ResetToBuiltInImage()
     {
         Batch.Clear()
-        SourceImage = Image("Hana")
+        LastSourceStore().Clear()
+        SetSource(Image("Hana"))
         SourceName = "Built-in"
         SourceSize = nil
         MeasureBuiltInImage()
@@ -53,7 +55,8 @@ extension MainUI
             return
         }
         Batch.Clear()
-        SourceImage = ImageUtility.CGImageToImage(Loaded)
+        LastSourceStore().Save(File: NewImage)
+        SetSource(ImageUtility.CGImageToImage(Loaded))
         SourceName = NewImage.lastPathComponent
         SourceSize = CGSize(width: Loaded.width, height: Loaded.height)
         SourceID = UUID()
@@ -126,7 +129,9 @@ extension MainUI
         {
             return
         }
+        // Flipping does not apply to a batch, whose files are read and saved as they are.
         SourceImage = ImageUtility.CGImageToImage(Current.Preview)
+        SourceFlipped = false
         SourceName = Current.Name
         SourceSize = Current.PixelSize
         SourceID = UUID()
@@ -154,7 +159,8 @@ extension MainUI
                 print("Could not save the original photo: \(error)")
             }
         }
-        SourceImage = ImageUtility.CGImageToImage(Photo)
+        LastSourceStore().Clear()
+        SetSource(ImageUtility.CGImageToImage(Photo))
         SourceSize = CGSize(width: Photo.width, height: Photo.height)
         SourceName = "Camera photo"
         SourceID = UUID()
@@ -164,6 +170,56 @@ extension MainUI
     var ActiveTransform: BatchModel.Transform?
     {
         BatchModel.FilterTransform(Server: Filters, Selection: Selection, Split: Split)
+    }
+
+    /// The 3D settings, if live video can be drawn straight to the screen: the 3D Grid on the whole picture.
+    var LiveReliefSettings: ReliefSettings?
+    {
+        guard Split == nil,
+              let Selection,
+              Selection.Filter == Grid3D.FilterName else
+        {
+            return nil
+        }
+        return ReliefSettings(Options: Selection.Filling(IsRecording ? RecordingViewport : Viewport).Options)
+    }
+
+    /// The newest filtered live frame, as it is shown.
+    func CurrentLiveFrame() async -> CGImage?
+    {
+        if LiveScreen.IsShowing
+        {
+            return await LiveScreen.Picture()
+        }
+        return LiveImage.flatMap{ImageUtility.ImageToCGImage($0)}
+    }
+
+    /// Saves where the user left the camera of a 3D view in the filter's options, which draws the picture from there.
+    func SavePose(_ Pose: [String: String])
+    {
+        guard var Changed = Selection,
+              Changed.Filter == Grid3D.FilterName else
+        {
+            return
+        }
+        for (Key, Value) in Pose
+        {
+            FilterOptionStore.Shared.Save(Filter: Changed.Filter, Key: Key, Value: Value)
+            Changed = Changed.Updating(Key: Key, Value: Value)
+        }
+        Selection = Changed
+    }
+
+    /// Draws live video of a 3D view from where the tour is, without saving it. `nil` returns to the saved camera.
+    func FlyTo(_ Viewpoint: String?)
+    {
+        guard let Current = Selection,
+              Current.Filter == Grid3D.FilterName,
+              Viewpoint != nil || Current.Options?["FLIGHT"] != nil else
+        {
+            return
+        }
+        Selection = Current.Updating(Key: "FLIGHT", Value: Viewpoint ?? "")
     }
 
     /// Divides the image into regions, or changes how it is divided. Choosing the layout already in use puts the image back together.
@@ -281,13 +337,11 @@ extension MainUI
             await Batch.SaveAll(From: .Main, Transform: ActiveTransform)
             return
         }
-        guard let Result = await FilteredImage(),
-              let Encoded = ImageUtility.ImageEncoder.PNGData(Result) else
+        guard let Result = await FilteredImage() else
         {
             return
         }
-        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
-        ShowExporter = true
+        Export(Result, As: .png)
     }
 
     /// The source image with the current filter (or the regions' filters) run on it, as it is saved. If the filter fails, the
@@ -298,7 +352,9 @@ extension MainUI
         {
             return nil
         }
-        if let Transform = ActiveTransform
+        // A 3D view is saved as it is on screen, filling the image area.
+        let Shown = Batch.IsActive ? Selection : Selection?.Filling(Viewport)
+        if let Transform = BatchModel.FilterTransform(Server: Filters, Selection: Shown, Split: Split)
         {
             do
             {
@@ -349,6 +405,8 @@ extension MainUI
     /// stops the camera.
     func RunLiveVideo() async
     {
+        CameraFailure = nil
+        LiveScreen.Clear()
         guard InputSource == .Video else
         {
             LiveImage = nil
@@ -356,41 +414,77 @@ extension MainUI
             return
         }
         Camera.MaxFPS = MaxFPS
+        Camera.DeviceID = AppSettings.Shared.CameraID
         RenderTime = nil
         do
         {
-            for await Frame in try await Camera.Frames()
+            for await Captured in try await Camera.Frames()
             {
                 let StartTime = ContinuousClock.now
+                let Frame = Captured.Flipped(Horizontally: AppSettings.Shared.MirrorCamera,
+                                             Vertically: AppSettings.Shared.FlipVertical) ?? Captured
                 let FrameSize = CGSize(width: Frame.width, height: Frame.height)
                 if LiveSize != FrameSize
                 {
                     LiveSize = FrameSize
                 }
-                var Result = Frame
-                // The filter (or the regions' filters) is read for every frame, so changing it applies at once with no restart.
-                let Transform = ActiveTransform
-                if let Transform = Transform
+                // A 3D view is drawn on the GPU and shown from there. It is copied back only when something needs its pixels.
+                var Drawn = false
+                if let Settings = LiveReliefSettings
                 {
                     do
                     {
-                        Result = try await Transform(Frame)
+                        try await LiveScreen.Show(Frame, Settings: Settings)
+                        Drawn = true
                     }
                     catch
                     {
-                        // The unfiltered frame is shown instead. Printed for every frame that fails, as the filter is tried on each.
                         #if DEBUG
-                        print("Filter failed on a live frame: \(error)")
+                        print("3D failed on a live frame: \(error)")
                         #endif
                     }
                 }
-                LiveImage = ImageUtility.CGImageToImage(Result)
+                var Result: CGImage? = nil
+                if Drawn
+                {
+                    LiveImage = nil
+                    // The histogram does not need every frame.
+                    let HistogramDue = !SourceHistogramBusy && StartTime - LiveReadback >= .milliseconds(250)
+                    if IsRecording || HistogramDue
+                    {
+                        LiveReadback = StartTime
+                        Result = await LiveScreen.Picture()
+                    }
+                }
+                else
+                {
+                    var Filtered = Frame
+                    // The filter (or the regions' filters) is read for every frame, so changing it applies at once with no restart.
+                    if let Transform = ActiveTransform
+                    {
+                        do
+                        {
+                            Filtered = try await Transform(Frame)
+                        }
+                        catch
+                        {
+                            // The unfiltered frame is shown instead. Printed for every frame that fails, as the filter is tried on each.
+                            #if DEBUG
+                            print("Filter failed on a live frame: \(error)")
+                            #endif
+                        }
+                    }
+                    Result = Filtered
+                    LiveImage = ImageUtility.CGImageToImage(Filtered)
+                    LiveScreen.Clear()
+                }
+                FrameRateMeter.Shared.Tick()
                 LiveSource = ImageUtility.CGImageToImage(Frame)
                 // The histograms follow the video, but a frame that comes while the last is still being counted is skipped.
-                if !SourceHistogramBusy
+                if !SourceHistogramBusy,
+                   let Processed = Result
                 {
                     SourceHistogramBusy = true
-                    let Processed = Result
                     Task
                     {
                         let Counted = await Task.detached(priority: .utility)
@@ -403,8 +497,9 @@ extension MainUI
                     }
                 }
                 // Per frame: filtering plus converting the result for display.
-                RenderTime = Transform == nil ? nil : ContinuousClock.now - StartTime
-                if IsRecording
+                RenderTime = Drawn || ActiveTransform != nil ? ContinuousClock.now - StartTime : nil
+                if IsRecording,
+                   let Result
                 {
                     await Recorder.Append(Result)
                 }
@@ -418,6 +513,7 @@ extension MainUI
         }
         catch
         {
+            CameraFailure = (error as? FilterException)?.Message ?? error.localizedDescription
             print("Camera failed: \(error)")
         }
     }

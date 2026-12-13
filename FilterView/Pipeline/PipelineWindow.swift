@@ -35,7 +35,7 @@ struct PipelineWindow: View
     @Environment(\.dismissWindow) private var DismissWindow
     @Environment(\.openWindow) private var OpenWindow
     @State private var ShowExporter = false
-    @State private var ExportDocument = ImageUtility.PNGImage(Data: Data())
+    @State private var ExportDocument = ImageUtility.ExportImage(Data: Data())
     /// The file name the save dialog starts with.
     @State private var ExportName = "Pipeline"
     @State private var MergeAsked: MergeRequest? = nil
@@ -129,7 +129,7 @@ struct PipelineWindow: View
                     else if let Final = Pipeline.FinalImage,
                        let Encoded = ImageUtility.ImageEncoder.PNGData(Final)
                     {
-                        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
+                        ExportDocument = ImageUtility.ExportImage(Data: Encoded)
                         ExportName = "Pipeline"
                         ShowExporter = true
                     }
@@ -446,7 +446,7 @@ struct PipelineWindow: View
         {
             return
         }
-        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
+        ExportDocument = ImageUtility.ExportImage(Data: Encoded)
         ExportName = "Pipeline Stage \(Stage.id)"
         ShowExporter = true
     }

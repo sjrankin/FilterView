@@ -58,6 +58,7 @@ class FilterServer
         Register(ChannelSwap.FilterName, ChannelSwap())
         Register(ChannelSwap2.FilterName, ChannelSwap2())
         Register(MetalLines.FilterName, MetalLines())
+        Register(Grid3D.FilterName, Grid3D())
         Register(MetalCheckerboard.FilterName, MetalCheckerboard())
         Register(MirrorImage.FilterName, MirrorImage())
         Register(MetalKuwahara.FilterName, MetalKuwahara())

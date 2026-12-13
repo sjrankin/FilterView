@@ -41,6 +41,8 @@ actor MetalProcessor
     let Queue: MTLCommandQueue?
     private let Library: MTLLibrary?
     private var Pipelines = [String: MTLComputePipelineState]()
+    /// Internal (not private) so `MetalProcessor+Relief.swift` can use it.
+    var ReliefCache: ReliefPipelines? = nil
 
     init()
     {

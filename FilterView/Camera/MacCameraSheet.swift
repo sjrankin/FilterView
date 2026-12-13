@@ -31,6 +31,8 @@ struct MacCameraSheet: View
     @State private var Camera = CameraFrameSource()
     @State private var LatestFrame: CGImage? = nil
     @State private var Failure: String? = nil
+    /// Counts the tries at starting the camera.
+    @State private var Attempt = 0
 
     var body: some View
     {
@@ -38,7 +40,11 @@ struct MacCameraSheet: View
         {
             if let Failure = Failure
             {
-                ContentUnavailableView("Camera Unavailable", systemImage: "video.slash", description: Text(Failure))
+                CameraFailureView(Message: Failure)
+                {
+                    self.Failure = nil
+                    Attempt += 1
+                }
             }
             else if let LatestFrame = LatestFrame
             {
@@ -70,14 +76,16 @@ struct MacCameraSheet: View
         .padding()
         .frame(minWidth: 640, minHeight: 480)
         // The camera runs while the sheet is open. Closing the sheet cancels this task, which stops the camera.
-        .task
+        .task(id: Attempt)
         {
             Camera.MaxFPS = 30
+            Camera.DeviceID = AppSettings.Shared.CameraID
             do
             {
                 for await Frame in try await Camera.Frames()
                 {
-                    LatestFrame = Frame
+                    LatestFrame = AppSettings.Shared.MirrorCamera
+                        ? Frame.Flipped(Horizontally: true) ?? Frame : Frame
                 }
             }
             catch let Problem as FilterException

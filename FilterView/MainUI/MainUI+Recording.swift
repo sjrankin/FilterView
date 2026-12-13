@@ -20,6 +20,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension MainUI
 {
@@ -32,6 +33,7 @@ extension MainUI
             try? FileManager.default.removeItem(at: Old.File)
             LastMovie = nil
         }
+        RecordingViewport = Viewport
         await Recorder.Begin(Background: AppSettings.Shared.ImageBackground)
         IsRecording = true
     }
@@ -56,28 +58,39 @@ extension MainUI
         }
     }
 
-    /// Saves the newest live video frame, as filtered by the running filter, as a PNG. `LiveImage` already has the filter
-    /// applied, so the saved frame is what is on screen.
+    /// Saves the newest live video frame, as filtered by the running filter, as a PNG, so the saved frame is what is on screen.
     func SaveLiveFrame()
     {
-        guard let Frame = LiveImage,
-              let Result = ImageUtility.ImageToCGImage(Frame),
-              let Encoded = ImageUtility.ImageEncoder.PNGData(Result) else
+        Task
         {
-            return
+            if let Frame = await CurrentLiveFrame()
+            {
+                Export(Frame, As: .png)
+            }
         }
-        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
-        ShowExporter = true
+    }
+
+    /// Save Frame as JPEG.
+    func SaveLiveFrameAsJPEG()
+    {
+        Task
+        {
+            if let Frame = await CurrentLiveFrame()
+            {
+                Export(Frame, As: .jpeg)
+            }
+        }
     }
 
     /// Save Frame as SVG: asks how to trace the newest filtered frame (`SVGExportSheet`).
     func SaveLiveFrameAsSVG()
     {
-        guard let Frame = LiveImage,
-              let Result = ImageUtility.ImageToCGImage(Frame) else
+        Task
         {
-            return
+            if let Frame = await CurrentLiveFrame()
+            {
+                SVGRequest = SVGExportRequest(Image: Frame, Name: "Frame")
+            }
         }
-        SVGRequest = SVGExportRequest(Image: Result, Name: "Frame")
     }
 }

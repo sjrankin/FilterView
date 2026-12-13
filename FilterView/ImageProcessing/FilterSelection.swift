@@ -57,10 +57,61 @@ struct FilterSelection: Hashable, Sendable
         Filter == SavedPipelineFilter.FilterName
     }
 
-    /// The same selection with one option changed.
+    /// The other options that change along with one, by the choices' `Sets`. Options that already have the right value are left out.
+    /// - Parameter Key: The option the user changed.
+    /// - Parameter Value: Its new value.
+    func LinkedChanges(Key: String, Value: String) -> [String: String]
+    {
+        var After = Options ?? [:]
+        After[Key] = Value
+        var Changes = [String: String]()
+        let Now = {(Name: String) in After[Name] ?? Parameters.first{$0.Key == Name}?.Default ?? ""}
+        // A choice with presets was picked.
+        if let Sets = Parameters.first(where: {$0.Key == Key})?.Choices?.first(where: {$0.Value == Value})?.Sets
+        {
+            for (Name, Preset) in Sets where !FilterSelection.Same(Now(Name), Preset)
+            {
+                Changes[Name] = Preset
+            }
+            return Changes
+        }
+        // A value that presets set was changed by itself.
+        for Parameter in Parameters
+        {
+            guard let Choices = Parameter.Choices,
+                  Choices.contains(where: {$0.Sets?[Key] != nil}) else
+            {
+                continue
+            }
+            let Matching = Choices.first
+            {
+                $0.Sets?.allSatisfy{FilterSelection.Same(Now($0.key), $0.value)} ?? false
+            } ?? Choices.first{$0.Sets == nil}
+            if let Matching,
+               Matching.Value != Now(Parameter.Key)
+            {
+                Changes[Parameter.Key] = Matching.Value
+            }
+        }
+        return Changes
+    }
+
+    /// True if two option values mean the same, comparing numbers as numbers.
+    private static func Same(_ First: String, _ Second: String) -> Bool
+    {
+        if let A = Double(First),
+           let B = Double(Second)
+        {
+            return abs(A - B) < 0.0001
+        }
+        return First == Second
+    }
+
+    /// The same selection with one option changed, along with any options linked to it.
     func Updating(Key: String, Value: String) -> FilterSelection
     {
         var Changed = Options ?? [:]
+        Changed.merge(LinkedChanges(Key: Key, Value: Value)){_, New in New}
         Changed[Key] = Value
         return FilterSelection(Filter: Filter, Options: Changed, DisplayName: DisplayName, Parameters: Parameters)
     }

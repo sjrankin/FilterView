@@ -34,6 +34,17 @@ struct MainUI: View
     @State var Split: SplitSetup? = nil
     @State var SourceImage = Image("Hana")
     @State var SourceID = UUID()
+    /// True if `SourceImage` has been turned upside down for the Flip Vertically choice.
+    @State var SourceFlipped = false
+    /// Why the camera did not start, if it did not.
+    @State var CameraFailure: String? = nil
+    /// Counts the tries at starting the camera.
+    @State private var CameraAttempt = 0
+    /// False while the panel of filters and options is hidden.
+    @State private var ShowControls = true
+    /// True once the launch options or the last picture have been applied.
+    @State var DidStart = false
+    @Environment(\.scenePhase) private var ScenePhase
     /// Where `SourceImage` came from: the built-in image, a file name, or a camera photo. Live video is described
     /// separately (see `DisplayedSourceName`) because `SourceImage` is not used while it runs.
     @State var SourceName = "Built-in"
@@ -45,7 +56,7 @@ struct MainUI: View
     @State var LiveSize: CGSize? = nil
     @State var InputSource: ImageInputSources = .Image
     @State var ShowExporter = false
-    @State var ExportDocument = ImageUtility.PNGImage(Data: Data())
+    @State var ExportDocument = ImageUtility.ExportImage(Data: Data())
     @State var ShowCamera = false
     /// The filter pipeline. Only used on macOS, where the Pipeline window is.
     @Environment(PipelineModel.self) var Pipeline
@@ -60,6 +71,14 @@ struct MainUI: View
     @State var Camera = CameraFrameSource()
     /// The newest live video frame, already filtered. `nil` until the first frame arrives.
     @State var LiveImage: Image? = nil
+    /// Shows live video of a 3D view, in place of `LiveImage`.
+    @State var LiveScreen = ReliefLiveScreen()
+    /// Size in pixels of the image area, which 3D views fill.
+    @State var Viewport: ReliefViewportSize? = nil
+    /// `Viewport` when the recording started. A video has one size, so live 3D keeps it until the recording stops.
+    @State var RecordingViewport: ReliefViewportSize? = nil
+    /// When the live 3D picture was last copied from the GPU for the histogram.
+    @State var LiveReadback = ContinuousClock.now
     /// The newest live video frame before filtering, for the original-image thumbnail. `nil` until the first frame arrives.
     @State var LiveSource: Image? = nil
     /// Frame rate limit for live video, in frames per second.
@@ -114,12 +133,74 @@ struct MainUI: View
                           SourceID: SourceID,
                           OnRendered: { RenderTime = $0 },
                           OnDropped: LoadImages,
-                          OnHistogram: { Histogram = $0 })
+                          OnHistogram: { Histogram = $0 },
+                          LiveSize: LiveSize,
+                          LiveFrame: LiveSource,
+                          OnFlight: FlyTo,
+                          OnPose: SavePose,
+                          CameraFailure: CameraFailure,
+                          OnRetryCamera: { CameraAttempt += 1 },
+                          LiveScreen: LiveScreen,
+                          OnViewport: { Viewport = $0 })
+                    .overlay(alignment: .topTrailing)
+                    {
+                        if !ShowControls
+                        {
+                            Button("Show Controls", systemImage: "sidebar.trailing")
+                            {
+                                ShowControls = true
+                            }
+                            .buttonStyle(.bordered)
+                            .environment(\.colorScheme, .dark)
+                            .padding()
+                        }
+                    }
                     .frame(minHeight: 200)
                     // Selecting Video starts the camera; selecting anything else cancels this task, which stops it.
-                    .task(id: InputSource)
+                    .task(id: VideoTaskKey(InputSource: InputSource, CameraID: AppSettings.Shared.CameraID, Attempt: CameraAttempt))
                     {
                         await RunLiveVideo()
+                    }
+                    // Moving the camera of live 3D video redraws the last frame at once.
+                    .onChange(of: LiveReliefSettings)
+                    {
+                        if LiveScreen.IsShowing, let Settings = LiveReliefSettings
+                        {
+                            Task
+                            {
+                                await LiveScreen.Redraw(Settings)
+                                FrameRateMeter.Shared.Tick()
+                            }
+                        }
+                    }
+                    // Live 3D with its height from sound is redrawn between the camera's frames too.
+                    .task(id: LiveScreen.IsShowing && LiveReliefSettings?.HeightMode == .Sound)
+                    {
+                        while !Task.isCancelled,
+                              LiveScreen.IsShowing,
+                              let Settings = LiveReliefSettings,
+                              Settings.HeightMode == .Sound
+                        {
+                            await LiveScreen.Redraw(Settings)
+                            try? await Task.sleep(for: .milliseconds(1000 / SoundMonitor.Rate))
+                        }
+                    }
+                    // Coming back from the system's settings, where camera access may just have been given.
+                    .onChange(of: ScenePhase)
+                    {
+                        if ScenePhase == .active && CameraFailure != nil
+                        {
+                            CameraAttempt += 1
+                        }
+                    }
+                    .onChange(of: AppSettings.Shared.FlipVertical)
+                    {
+                        ApplyFlip()
+                        SourceID = UUID()
+                    }
+                    .task(id: FilterTreeData?.id)
+                    {
+                        await Start()
                     }
                     .onChange(of: MaxFPS)
                     {
@@ -173,10 +254,13 @@ struct MainUI: View
                                         BatchCount: Batch.IsActive ? Batch.Items.count : 0,
                                         CanReset: SourceName != "Built-in" || InputSource != .Image || Batch.IsActive,
                                         OnReset: ResetToBuiltInImage,
+                                        OnDemo: UseDemoPattern,
+                                        OnSaveJPEG: PrepareJPEGExport,
+                                        OnSaveFrameJPEG: SaveLiveFrameAsJPEG,
                                         OnTakePhoto: { ShowCamera = true },
                                         OnSave: PrepareExport,
                                         OnSaveSVG: PrepareSVGExport,
-                                        HasFrame: LiveImage != nil,
+                                        HasFrame: LiveImage != nil || LiveScreen.IsShowing,
                                         OnSaveFrame: SaveLiveFrame,
                                         OnSaveFrameSVG: SaveLiveFrameAsSVG,
                                         IsRecording: IsRecording,
@@ -199,13 +283,24 @@ struct MainUI: View
                 }
                 .padding(.vertical, 6)
             }
-            PanelDivider(Size: IsCompact ? $PanelHeight : $PanelWidth, Direction: IsCompact ? .vertical : .horizontal,
-                         MinSize: 200, MaxSize: IsCompact ? 520 : 600)
+            if ShowControls
+            {
+                PanelDivider(Size: IsCompact ? $PanelHeight : $PanelWidth, Direction: IsCompact ? .vertical : .horizontal,
+                             MinSize: 200, MaxSize: IsCompact ? 520 : 600)
+            }
             // The settings button has its own row above the filter list, so it never covers the list.
             VStack(spacing: 0)
             {
                 HStack
                 {
+                    Button("Hide Controls", systemImage: IsCompact ? "rectangle.bottomthird.inset.filled" : "sidebar.trailing")
+                    {
+                        ShowControls = false
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .controlSize(.large)
+                    .help("Hide the filters and options")
                     Spacer()
                     Button("Settings", systemImage: "gearshape")
                     {
@@ -222,7 +317,10 @@ struct MainUI: View
                              FilterName: Selection?.DisplayName ?? "None", RenderTime: RenderTime,
                              ImageSize: DisplayedSize, SourceImage: DisplayedSourceImage, SourceHistogram: SourceHistogram)
             }
-            .frame(width: IsCompact ? nil : PanelWidth, height: IsCompact ? PanelHeight : nil)
+            // Hidden by giving it no room, so that the tree and options are as they were when it is shown again.
+            .frame(width: IsCompact ? nil : ShowControls ? PanelWidth : 0, height: IsCompact ? ShowControls ? PanelHeight : 0 : nil)
+            .opacity(ShowControls ? 1 : 0)
+            .accessibilityHidden(!ShowControls)
             // Whatever a panel's contents ask for, they stay inside the panel and do not push into the image.
             .clipped()
         }

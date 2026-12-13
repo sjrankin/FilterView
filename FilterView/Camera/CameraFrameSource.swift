@@ -44,6 +44,9 @@ final class CameraFrameSource: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         }
     }
 
+    /// The unique ID of the camera to use, read when `Frames()` is called. Empty, or a camera that is gone, is the system's choice.
+    var DeviceID = ""
+
     private let MaxFPSLimit = Mutex<Double>(0)
 
     private let Session = AVCaptureSession()
@@ -81,7 +84,7 @@ final class CameraFrameSource: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         {
             throw FilterException(Message: "Camera access was denied")
         }
-        guard let Camera = AVCaptureDevice.default(for: .video),
+        guard let Camera = (DeviceID.isEmpty ? nil : AVCaptureDevice(uniqueID: DeviceID)) ?? AVCaptureDevice.default(for: .video),
               let Input = try? AVCaptureDeviceInput(device: Camera) else
         {
             throw FilterException(Message: "No camera is available")

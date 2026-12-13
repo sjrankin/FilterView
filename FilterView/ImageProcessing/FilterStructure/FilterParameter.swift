@@ -78,6 +78,8 @@ struct FilterParameter: Codable, Hashable, Identifiable, Sendable
         /// A list of image files the user chooses, each with how it is combined with the ones under it. The value is made by
         /// `ImageLayer.Value`. Empty when there are none.
         case ImageLayers
+        /// No control. The value is set in some other way, such as by moving a 3D view, and is saved and reset like the others.
+        case Hidden
     }
 
     enum CodingKeys: String, CodingKey
@@ -102,6 +104,10 @@ struct FilterChoice: Codable, Hashable, Sendable
 
     /// Value handed to the filter.
     let Value: String
+
+    /// Other parameters this choice sets when it is picked, by key, such as a preset that moves several sliders. If any of them
+    /// is then changed, the choice shown becomes the one matching the new values, or else a choice that sets nothing.
+    var Sets: [String: String]? = nil
 }
 
 /// When a parameter applies: while the parameter `Key` has one of `Values`. In `FilterTree.json` it is the parameter's `EnabledWhen`, as

@@ -30,6 +30,13 @@ struct ImageSettingsPage: View
     {
         Form
         {
+            Section("Frame Rate")
+            {
+                Toggle("Show Frame Rate", isOn: $Settings.ShowFrameRate)
+                Text("Frames per second of live video and of 3D views while they move, over the upper left of the image.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Image View")
             {
                 Picker("Background", selection: $Settings.ImageBackground)

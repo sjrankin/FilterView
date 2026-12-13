@@ -149,18 +149,23 @@ class ImageUtility
         }
     }
     
-    struct PNGImage: FileDocument
+    /// An encoded picture to be saved by the file exporter.
+    struct ExportImage: FileDocument
     {
-        static var readableContentTypes: [UTType] { [.png] }
+        static var readableContentTypes: [UTType] { [.png, .jpeg] }
         var Data: Data
+        /// The format `Data` is in.
+        var ContentType: UTType
         
-        init(Data: Data)
+        init(Data: Data, ContentType: UTType = .png)
         {
             self.Data = Data
+            self.ContentType = ContentType
         }
         
         init(configuration: ReadConfiguration) throws{
             Data = configuration.file.regularFileContents ?? Foundation.Data()
+            ContentType = configuration.contentType
         }
         
         func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper

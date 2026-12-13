@@ -52,10 +52,12 @@ enum ImageFilterTypes: CaseIterable
     case Accelerate
     /// Filters that combine the image with other images the user chooses.
     case Combine
+    /// Filters that draw the image as a scene in three dimensions.
+    case ThreeD
 
     /// The order the types are listed in by `FilterServer.GetFilterList`. Every type must be here, or its filters are left out of
     /// that list; a test checks this.
-    static let ListOrder: [ImageFilterTypes] = [.Infrastructure, .Metal, .CoreImage, .CPU, .Accelerate, .OpenCV, .Conditional, .Combine]
+    static let ListOrder: [ImageFilterTypes] = [.Infrastructure, .Metal, .CoreImage, .CPU, .Accelerate, .OpenCV, .Conditional, .Combine, .ThreeD]
 }
 
 /// A filter that makes its picture from nothing and uses only the size of the image it is given, such as the sunbeams. Meant to be

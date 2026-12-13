@@ -43,42 +43,90 @@ struct ImagePane: View
     var OnDropped: ([URL]) -> Void
     /// Called with the color histogram of the processed image, each time it changes.
     var OnHistogram: ((ColorHistogram?) -> Void)? = nil
+    /// Size in pixels of the live video frames.
+    var LiveSize: CGSize? = nil
+    /// The latest unfiltered video frame, which a tour is planned over.
+    var LiveFrame: Image? = nil
+    /// Called with the viewpoint of a tour over live video.
+    var OnFlight: (String?) -> Void = { _ in }
+    /// Called with the camera's options when the user moves a 3D view.
+    var OnPose: ([String: String]) -> Void = { _ in }
+    /// Why the camera did not start, if it did not.
+    var CameraFailure: String? = nil
+    var OnRetryCamera: () -> Void = {}
+    /// Draws live video of a 3D view. While it is showing, `LiveImage` is not used.
+    var LiveScreen: ReliefLiveScreen? = nil
+    /// Called with the size in pixels of the image area, which 3D views fill.
+    var OnViewport: (ReliefViewportSize?) -> Void = { _ in }
     @Environment(BatchModel.self) private var Batch
+    @Environment(\.displayScale) private var DisplayScale
+    @State private var Viewport: ReliefViewportSize? = nil
+    /// Counts the filtered images drawn, which tells a 3D view that its full picture is ready.
+    @State private var RenderedCount = 0
+
+    /// True if the picture is drawn by a 3D filter and can be moved around.
+    private var IsRelief: Bool
+    {
+        Split == nil && Selection?.Filter == Grid3D.FilterName
+    }
     @State private var IsDropTargeted = false
+
+    /// True while a 3D view is showing whose heights follow the sound.
+    private var FollowsSound: Bool
+    {
+        IsRelief && !(InputSource != .Video && Batch.IsActive)
+            && ReliefSettings(Options: Selection?.Options).HeightMode == .Sound
+    }
 
     var body: some View
     {
         Group
         {
-            if InputSource == .Video
+            if InputSource == .Video,
+               let CameraFailure
+            {
+                CameraFailureView(Message: CameraFailure, OnRetry: OnRetryCamera)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            else if InputSource == .Video
             {
                 // Live video. Frames are filtered as they arrive (see `RunLiveVideo`), so this just shows them.
-                ZoomableContainer
+                PictureContainer(IsRelief: IsRelief && (LiveImage != nil || LiveScreen?.IsShowing == true), Source: nil, SourceID: SourceID, LiveSize: LiveSize,
+                                 LiveFrame: LiveFrame, OnFlight: OnFlight,
+                                 Options: Selection?.Options, RenderedCount: RenderedCount, OnPose: OnPose)
                 {
-                (LiveImage ?? Image(systemName: "video"))
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .overlay
+                    if let LiveScreen,
+                       LiveScreen.IsShowing
                     {
-                        // The regions can be chosen on live video too. The overlay is the size of the picture.
-                        if LiveImage != nil,
-                           let Split = Split
-                        {
-                            SplitRegionOverlay(Setup: Split, OnSelect: OnSelectRegion)
-                        }
+                        ReliefLiveView(Screen: LiveScreen, Serial: LiveScreen.Serial)
                     }
-                    .foregroundStyle(.white)
-                    // Filters can make pixels transparent. As with a still image, the background chosen in the settings shows through
-                    // them. The placeholder symbol is drawn on plain black.
-                    .background
+                    else
                     {
-                        if LiveImage != nil
+                    (LiveImage ?? Image(systemName: "video"))
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .overlay
                         {
-                            ImageBackgroundView()
+                            // The regions can be chosen on live video too. The overlay is the size of the picture.
+                            if LiveImage != nil,
+                               let Split = Split
+                            {
+                                SplitRegionOverlay(Setup: Split, OnSelect: OnSelectRegion)
+                            }
                         }
+                        .foregroundStyle(.white)
+                        // Filters can make pixels transparent. As with a still image, the background chosen in the settings shows through
+                        // them. The placeholder symbol is drawn on plain black.
+                        .background
+                        {
+                            if LiveImage != nil
+                            {
+                                ImageBackgroundView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.black)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.black)
                 }
             }
             else
@@ -96,16 +144,35 @@ struct ImagePane: View
                     }
                     else
                     {
-                        ZoomableContainer
+                        PictureContainer(IsRelief: IsRelief, Source: SourceImage, SourceID: SourceID, Options: Selection?.Options,
+                                         RenderedCount: RenderedCount, OnPose: OnPose)
                         {
-                            ImageView(DisplayImage: SourceImage,
-                                      Server: Server,
-                                      Selection: Selection,
-                                      Split: Split,
-                                      OnSelectRegion: OnSelectRegion,
-                                      SourceID: SourceID,
-                                      OnRendered: OnRendered,
-                                      OnHistogram: OnHistogram)
+                            if FollowsSound
+                            {
+                                ReliefSoundView(Picture: SourceImage, SourceID: SourceID,
+                                                Options: Selection?.Filling(Viewport).Options,
+                                                OnRendered:
+                                                {
+                                                    RenderedCount += 1
+                                                    OnRendered(nil)
+                                                },
+                                                OnHistogram: OnHistogram)
+                            }
+                            else
+                            {
+                                ImageView(DisplayImage: SourceImage,
+                                          Server: Server,
+                                          Selection: IsRelief ? Selection?.Filling(Viewport) : Selection,
+                                          Split: Split,
+                                          OnSelectRegion: OnSelectRegion,
+                                          SourceID: SourceID,
+                                          OnRendered:
+                                          {
+                                              RenderedCount += 1
+                                              OnRendered($0)
+                                          },
+                                          OnHistogram: OnHistogram)
+                            }
                         }
                     }
                 }
@@ -132,6 +199,33 @@ struct ImagePane: View
                     }
                 }
                 #endif
+            }
+        }
+        .onGeometryChange(for: CGSize.self, of: { $0.size })
+        {
+            Viewport = ReliefViewportSize(Points: $0, Scale: DisplayScale)
+            OnViewport(Viewport)
+        }
+        .overlay(alignment: .topLeading)
+        {
+            if AppSettings.Shared.ShowFrameRate
+            {
+                FrameRateLabel()
+            }
+        }
+        // Listens only while heights follow the sound.
+        .task(id: FollowsSound)
+        {
+            if FollowsSound
+            {
+                await SoundMonitor.Shared.Run()
+            }
+        }
+        .overlay(alignment: .bottomLeading)
+        {
+            if FollowsSound && (SoundMonitor.Shared.Failure != nil || SoundMonitor.Shared.IsSilent)
+            {
+                SoundNotice(Failure: SoundMonitor.Shared.Failure)
             }
         }
     }

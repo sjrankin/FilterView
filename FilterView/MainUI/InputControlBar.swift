@@ -32,7 +32,7 @@ struct InputControlBar: View
     /// Set to true by the owner (after it prepares `ExportDocument`) to show the save dialog.
     @Binding var ShowExporter: Bool
     /// The filtered image to save.
-    var ExportDocument: ImageUtility.PNGImage
+    var ExportDocument: ImageUtility.ExportImage
     /// Called with the image files the user chose with Load. More than one starts batch mode.
     var OnLoad: ([URL]) -> Void
     /// How many images are loaded in batch mode, or 0 when it is not in use. Save then saves them all.
@@ -41,6 +41,12 @@ struct InputControlBar: View
     var CanReset: Bool
     /// Called when the user taps Reset Image, which goes back to the built-in test image.
     var OnReset: () -> Void
+    /// Called when the user chooses the demo pattern.
+    var OnDemo: () -> Void = {}
+    /// Called when the user chooses Save as JPEG. Must prepare `ExportDocument` and set `ShowExporter`.
+    var OnSaveJPEG: () async -> Void = {}
+    /// Called when the user chooses Save Frame as JPEG.
+    var OnSaveFrameJPEG: () -> Void = {}
     /// Called when the user taps Take Photo.
     var OnTakePhoto: () -> Void
     /// Called when the user taps Save. Must prepare `ExportDocument` and set `ShowExporter`.
@@ -110,6 +116,7 @@ struct InputControlBar: View
                 }
                 .pickerStyle(.segmented)
                 .frame(minWidth: 220)
+                SourceOptionsMenu(CanFlip: !(BatchCount > 1 && InputSource == .Image), CanChooseCamera: !IsRecording, OnDemo: OnDemo)
             }
             // The video save dialog is attached here, not to the Save button, because a view can only present one file exporter
             // and Save has the image one. This view is also always present, so the dialog can open when a recording ends
@@ -163,6 +170,10 @@ struct InputControlBar: View
                         Button("Save Frame as PNG…")
                         {
                             OnSaveFrame()
+                        }
+                        Button("Save Frame as JPEG…")
+                        {
+                            OnSaveFrameJPEG()
                         }
                         Button("Save Frame as SVG…")
                         {
@@ -222,6 +233,13 @@ struct InputControlBar: View
                                     await OnSave()
                                 }
                             }
+                            Button("Save as JPEG…")
+                            {
+                                Task
+                                {
+                                    await OnSaveJPEG()
+                                }
+                            }
                             Button("Save as SVG…")
                             {
                                 Task
@@ -261,7 +279,7 @@ struct InputControlBar: View
                 }
                 .fileExporter(isPresented: $ShowExporter,
                               document: ExportDocument,
-                              contentType: .png,
+                              contentType: ExportDocument.ContentType,
                               defaultFilename: InputSource == .Video ? "Frame" : "Filtered")
                 {
                     Result in
@@ -298,7 +316,7 @@ struct InputControlBar: View
     InputControlBar(InputSource: $Source,
                     MaxFPS: $FPS,
                     ShowExporter: $Exporting,
-                    ExportDocument: ImageUtility.PNGImage(Data: Data()),
+                    ExportDocument: ImageUtility.ExportImage(Data: Data()),
                     OnLoad: { _ in },
                     CanReset: true,
                     OnReset: {},

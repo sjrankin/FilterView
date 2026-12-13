@@ -44,10 +44,11 @@ struct FilterOptionsView: View
                         ForEach(Current.Parameters)
                         {
                             Parameter in
-                            FilterParameterRow(Filter: Current.Filter, Parameter: Parameter)
+                            FilterParameterRow(Filter: Current.Filter, Parameter: Parameter,
+                                               InitialValue: Current.Options?[Parameter.Key])
                             {
                                 Value in
-                                Selection = Selection?.Updating(Key: Parameter.Key, Value: Value)
+                                Change(Parameter.Key, To: Value)
                             }
                             // An option that does not apply to the way the filter is set is grayed out.
                             .disabled(!Current.IsEnabled(Parameter))
@@ -93,6 +94,20 @@ struct FilterOptionsView: View
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Applies a changed option, and saves and shows the options linked to it.
+    private func Change(_ Key: String, To Value: String)
+    {
+        guard let Current = Selection else
+        {
+            return
+        }
+        for (Name, Linked) in Current.LinkedChanges(Key: Key, Value: Value)
+        {
+            FilterOptionStore.Shared.Save(Filter: Current.Filter, Key: Name, Value: Linked)
+        }
+        Selection = Current.Updating(Key: Key, Value: Value)
     }
 
     /// Puts every option of the selected filter back to its default, saves that, and renders the image again.

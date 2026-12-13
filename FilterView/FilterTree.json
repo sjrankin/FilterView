@@ -1584,6 +1584,96 @@
                             ]
                         }
                     ]
+                },
+        {
+            "Name": "3D",
+            "Children": [
+                {
+                    "Name": "3D Grid",
+                    "Filter": "3D Grid",
+                    "Parameters": [
+                        {
+                            "Key": "SHAPE", "Title": "Shape", "Type": "Choice", "Default": "Blocks",
+                            "Choices": [
+                                { "Title": "Blocks", "Value": "Blocks" },
+                                { "Title": "Spheres", "Value": "Spheres" },
+                                { "Title": "Cones", "Value": "Cones" },
+                                { "Title": "Pyramids", "Value": "Pyramids" },
+                                { "Title": "Cylinders", "Value": "Cylinders" },
+                                { "Title": "Rings", "Value": "Rings" },
+                                { "Title": "Squares", "Value": "Squares" },
+                                { "Title": "Circles", "Value": "Circles" },
+                                { "Title": "Triangles", "Value": "Triangles" },
+                                { "Title": "Diamonds", "Value": "Diamonds" },
+                                { "Title": "Hexagons", "Value": "Hexagons" },
+                                { "Title": "Stars", "Value": "Stars" },
+                                { "Title": "Hue Pointers", "Value": "Hue Pointers" },
+                                { "Title": "Wireframe", "Value": "Wireframe" },
+                                { "Title": "Filled Wireframe", "Value": "Filled Wireframe" }
+                            ]
+                        },
+                        {
+                            "Key": "COLUMNS", "Title": "Columns", "Type": "Choice", "Default": "64",
+                            "Choices": [
+                                { "Title": "16", "Value": "16" },
+                                { "Title": "32", "Value": "32" },
+                                { "Title": "48", "Value": "48" },
+                                { "Title": "64", "Value": "64" },
+                                { "Title": "96", "Value": "96" },
+                                { "Title": "128", "Value": "128" },
+                                { "Title": "192", "Value": "192" }
+                            ]
+                        },
+                        { "Key": "SHAPESIZE", "Title": "Shape Size", "Type": "Slider", "Min": 0.2, "Max": 1.2, "Step": 0.01, "Default": "0.95", "EnabledWhen": { "Key": "SHAPE", "Values": ["Blocks", "Spheres", "Cones", "Pyramids", "Cylinders", "Rings", "Squares", "Circles", "Triangles", "Diamonds", "Hexagons", "Stars", "Hue Pointers"] } },
+                        {
+                            "Key": "HEIGHTFROM", "Title": "Height From", "Type": "Choice", "Default": "BRIGHTNESS",
+                            "Choices": [
+                                { "Title": "None", "Value": "NONE" },
+                                { "Title": "Brightness", "Value": "BRIGHTNESS" },
+                                { "Title": "Red", "Value": "RED" },
+                                { "Title": "Green", "Value": "GREEN" },
+                                { "Title": "Blue", "Value": "BLUE" },
+                                { "Title": "Saturation", "Value": "SATURATION" },
+                                { "Title": "Colorfulness", "Value": "COLORFULNESS" },
+                                { "Title": "Hue", "Value": "HUE" },
+                                { "Title": "Sound by Hue (Mac)", "Value": "SOUND" }
+                            ]
+                        },
+                        { "Key": "INVERT", "Title": "Invert Height", "Type": "Toggle", "Default": "false", "EnabledWhen": { "Key": "HEIGHTFROM", "Values": ["BRIGHTNESS", "RED", "GREEN", "BLUE", "SATURATION", "COLORFULNESS", "HUE"] } },
+                        { "Key": "HEIGHT", "Title": "Height", "Type": "Slider", "Min": 0, "Max": 6, "Step": 0.05, "Default": "2", "EnabledWhen": { "Key": "HEIGHTFROM", "Values": ["BRIGHTNESS", "RED", "GREEN", "BLUE", "SATURATION", "COLORFULNESS", "HUE", "SOUND"] } },
+                        {
+                            "Key": "COLORMODE", "Title": "Color", "Type": "Segments", "Default": "COLOR",
+                            "Choices": [
+                                { "Title": "Color", "Value": "COLOR" },
+                                { "Title": "Grayscale", "Value": "GRAYSCALE" },
+                                { "Title": "Posterized", "Value": "POSTERIZED" }
+                            ]
+                        },
+                        { "Key": "LEVELS", "Title": "Levels", "Type": "Slider", "Min": 2, "Max": 16, "Step": 1, "Default": "4", "EnabledWhen": { "Key": "COLORMODE", "Values": ["POSTERIZED"] } },
+                        { "Key": "BACKGROUND", "Title": "Background", "Type": "Color", "Default": "000000FF" },
+                        {
+                            "Key": "MATERIAL", "Title": "Material", "Type": "Choice", "Default": "SATIN",
+                            "Choices": [
+                                { "Title": "Matte", "Value": "MATTE", "Sets": { "METALLIC": "0", "ROUGHNESS": "0.95" } },
+                                { "Title": "Satin", "Value": "SATIN", "Sets": { "METALLIC": "0", "ROUGHNESS": "0.55" } },
+                                { "Title": "Glossy", "Value": "GLOSSY", "Sets": { "METALLIC": "0", "ROUGHNESS": "0.15" } },
+                                { "Title": "Metallic", "Value": "METALLIC", "Sets": { "METALLIC": "0.9", "ROUGHNESS": "0.3" } },
+                                { "Title": "Custom", "Value": "CUSTOM" }
+                            ]
+                        },
+                        { "Key": "METALLIC", "Title": "Metallic", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.01, "Default": "0" },
+                        { "Key": "ROUGHNESS", "Title": "Roughness", "Type": "Slider", "Min": 0.05, "Max": 1, "Step": 0.01, "Default": "0.55" },
+                        { "Key": "LIGHT", "Title": "Light", "Type": "Slider", "Min": 0, "Max": 3, "Step": 0.05, "Default": "1" },
+                        { "Key": "SHADOWS", "Title": "Shadows", "Type": "Toggle", "Default": "true" },
+                        { "Key": "YAW", "Title": "Rotate", "Type": "Slider", "Min": -180, "Max": 180, "Step": 0.1, "Default": "0" },
+                        { "Key": "PITCH", "Title": "Tilt", "Type": "Slider", "Min": -86, "Max": 86, "Step": 0.1, "Default": "0" },
+                        { "Key": "ZOOM", "Title": "Zoom", "Type": "Hidden", "Default": "1" },
+                        { "Key": "PANX", "Title": "Panx", "Type": "Hidden", "Default": "0" },
+                        { "Key": "PANY", "Title": "Pany", "Type": "Hidden", "Default": "0" },
+                        { "Key": "PANZ", "Title": "Panz", "Type": "Hidden", "Default": "0" }
+                    ]
                 }
             ]
+        }
+    ]
         }

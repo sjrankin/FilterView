@@ -39,6 +39,10 @@ struct FilterParameterRow: View
 
     /// False when the row edits a copy of the options (a stage of a pipeline), so the values the main window remembers are left alone.
     private let Persist: Bool
+    /// The value the parent holds. When it changes from elsewhere, such as a preset or the 3D view, the row shows it.
+    private let External: String?
+    /// A slider value taken from the parent, which is shown as it is and not passed back.
+    @State private var Followed: Double? = nil
 
     /// - Parameter InitialValue: The value to start from. If `nil`, the saved value of the filter is used.
     /// - Parameter Persist: True to remember each change as the filter's saved value.
@@ -48,6 +52,7 @@ struct FilterParameterRow: View
         self.Filter = Filter
         self.Parameter = Parameter
         self.Persist = Persist
+        self.External = InitialValue
         self.OnChange = OnChange
         let Saved = InitialValue ?? FilterOptionStore.Shared.Value(Filter: Filter, Parameter: Parameter)
         _Current = State(initialValue: Saved)
@@ -57,6 +62,28 @@ struct FilterParameterRow: View
     }
 
     var body: some View
+    {
+        Control
+            .onChange(of: External)
+            {
+                _, New in
+                guard let New,
+                      New != Current else
+                {
+                    return
+                }
+                Current = New
+                if let Number = Double(New),
+                   Number != Dragged
+                {
+                    Followed = Number
+                    Dragged = Number
+                    ValueText = Self.Formatted(Number)
+                }
+            }
+    }
+
+    @ViewBuilder private var Control: some View
     {
         switch Parameter.Kind
         {
@@ -79,6 +106,11 @@ struct FilterParameterRow: View
                 .onChange(of: Dragged)
                 {
                     _, NewValue in
+                    if NewValue == Followed
+                    {
+                        Followed = nil
+                        return
+                    }
                     // The filter runs on every change, so the image follows the slider as it moves.
                     let Value = Snapped(NewValue)
                     if Value != NewValue
@@ -118,6 +150,9 @@ struct FilterParameterRow: View
                         EnterTypedValue()
                     }
                 }
+
+            case .Hidden:
+                EmptyView()
 
             case .Toggle:
                 Toggle(Parameter.Title, isOn: Binding(get: {Current == "true"}, set: {Commit($0 ? "true" : "false")}))
