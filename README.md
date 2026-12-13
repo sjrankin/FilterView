@@ -1,9 +1,11 @@
 # FilterView
 Stuart Rankin\
-October 2026
+October 2026 - December 2026
 
 # Summary
 This is a program that applies various graphical filters to user-selected images, which may be saved at the user's discretion. App allows for input from an existing image file, a photo taken by the device's camera, and a video stream from the devices camera. Filtered video streams may be saved.
+
+Added 3D functionality from BumpCamG to FilterView. Implemented in FilterView with Metal.
 
 ## Filters
 For the purposes of this app, a filter is anything that modifies an image.
@@ -17,7 +19,7 @@ There are two primary types of input for FilterView:
 A pipeline is a sequence of filters. One filter stage is fed into the next. Filters can branch and rejoin the main pipeline at other (but not retrograde) stages.
 
 # Filters
-There are four major types of filters, grouped by implementation.
+There are multiple types of filters, grouped by implementation.
 
 ## CPU
 CPU filters run on the CPU and are not GPU-accelerated. The canonical filter for this is the Atkinson Dithering filter. Initially, it ran significantly slower than GPU filters. With optimization, it is now on a par with the GPU. (Atkinson runs on the CPU because of error diffision is difficult on GPUs.)
@@ -25,6 +27,19 @@ CPU filters run on the CPU and are not GPU-accelerated. The canonical filter for
 iOS/macOS have many CoreImage filters. Many were incorporated into FilterView.
 ## OpenCV
 OpenCV is an open source computer vision framework that has filtering capabilities. OpenCV required building it for embedding rather than relying on the libraries being present on any given system. OpenCV filtering is available only on the macOS version of FilterView.
+## Metal
+Metal filters are those implemented using Apple's Metal framework which directly use the GPU.
+## Accelerate
+Accelerate filters use Apple's Accelerate SDK.
+## Combine
+Combines various filters regardless of implementation.
+## Saved Pipelines
+User-saved pipelines used as a single filter.
+## 3D
+[BumpCamG](https://github.com/sjrankin/BumpCamG) processing ported to FilterView.
+### I also added sound processing to the 3D filter.
+
+https://github.com/user-attachments/assets/645d43f5-7746-4309-aea4-60717948b283
 
 ### Building the OpenCV framework
 FilterView links OpenCV 4.14.0 statically from `Frameworks/opencv2.xcframework`. The framework is about 53 MB, so it is not stored in the repository (it is listed in `.gitignore`). After cloning, build it once before building the macOS app:
