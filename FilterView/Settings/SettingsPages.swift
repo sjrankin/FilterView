@@ -27,6 +27,8 @@ enum SettingsPages: String, CaseIterable, Identifiable
 {
     /// The image view of the main window.
     case Image = "Image"
+    /// How files are read.
+    case Files = "Files"
 
     var id: String
     {
@@ -45,6 +47,7 @@ enum SettingsPages: String, CaseIterable, Identifiable
         switch self
         {
             case .Image: return "photo"
+            case .Files: return "doc"
         }
     }
 }

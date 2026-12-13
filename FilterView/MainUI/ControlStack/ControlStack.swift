@@ -37,25 +37,32 @@ struct ControlStack: View
     var SourceImage: Image? = nil
     /// The color histogram of the original image, shown in `OptionView`. `nil` if there is none yet.
     var SourceHistogram: ColorHistogram? = nil
-    /// Height of the options box. The user changes it by dragging the divider above it.
-    @State private var OptionHeight: CGFloat = 300
-    /// True once the options box has been made taller so the filter list starts 20% shorter. Done once, so the user's drags stand.
-    @State private var DidShrinkList = false
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var SizeClass
-    #endif
+    /// The share of the height the filter list gets, 55% to start. Dragging the divider changes it. The list gives up room when the
+    /// panel under it needs more to show its contents (see `ControlStackLayout`).
+    @State private var ListFraction: CGFloat = 0.55
+    /// The height of the whole stack, to turn a drag of the divider into a share of it.
+    @State private var TotalHeight: CGFloat = 0
+    /// The height the panel under the list actually has, which can be more than its share when it needs the room.
+    @State private var LowerHeight: CGFloat = 0
 
     var body: some View
     {
-        // No spacing: the divider has its own padding.
-        VStack(alignment: .leading, spacing: 0)
+        ControlStackLayout(ListFraction: ListFraction)
         {
             FilterTreeView(Root: FilterTreeData, Selection: $Selection)
-                .frame(minHeight: 100)
-            PanelDivider(Size: $OptionHeight, Direction: .vertical, MinSize: 120, MaxSize: 500)
+            PanelDivider(Size: LowerSize, Direction: .vertical, MinSize: 0, MaxSize: .infinity)
             OptionView(Selection: $Selection, SourceName: SourceName, FilterName: FilterName, RenderTime: RenderTime, ImageSize: ImageSize,
                        SourceImage: SourceImage, SourceHistogram: SourceHistogram)
-                .frame(height: OptionHeight)
+                // If the window is too short even for its least height, it is cut off rather than drawn over the list.
+                .clipped()
+                .onGeometryChange(for: CGFloat.self)
+                {
+                    $0.size.height
+                }
+                action:
+                {
+                    LowerHeight = $0
+                }
         }
         .onGeometryChange(for: CGFloat.self)
         {
@@ -63,26 +70,23 @@ struct ControlStack: View
         }
         action:
         {
-            Total in
-            // The list gets what the options box leaves. Growing the box by a fifth of the list's height makes the list 20% shorter,
-            // leaving that room to the options and histogram.
-            if !DidShrinkList, Total > 0
-            {
-                DidShrinkList = true
-                let List = max(Total - OptionHeight, 0)
-                OptionHeight = min(OptionHeight + List * 0.2, 500)
-            }
+            TotalHeight = $0
         }
-        #if os(iOS)
-        // On a narrow screen this panel sits under the image and is short, so the options start small.
-        .onAppear
-        {
-            if SizeClass == .compact
-            {
-                OptionHeight = 130
-            }
-        }
-        #endif
+    }
+
+    /// The divider drags the panel under the list, from the height it has now; the list's share is worked out from that.
+    private var LowerSize: Binding<CGFloat>
+    {
+        Binding(get: { LowerHeight },
+                set:
+                {
+                    Lower in
+                    guard TotalHeight > 0 else
+                    {
+                        return
+                    }
+                    ListFraction = min(max(1 - Lower / TotalHeight, 0.1), 0.9)
+                })
     }
 }
 

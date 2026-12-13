@@ -40,6 +40,16 @@ final class AppSettings
         }
     }
 
+    /// The longest side, in pixels, an SVG file is drawn at when it is loaded. Kept under `SVGImageLoader.RenderSizeKey`, where the
+    /// loader reads it.
+    var SVGRenderSize: Int
+    {
+        didSet
+        {
+            Defaults.set(SVGRenderSize, forKey: SVGImageLoader.RenderSizeKey)
+        }
+    }
+
     @ObservationIgnored private let Defaults: UserDefaults
 
     /// - Parameter Defaults: Where the settings are kept.
@@ -48,5 +58,8 @@ final class AppSettings
         self.Defaults = Defaults
         // A value that is missing, or that a later version wrote and this one does not know, is the default.
         ImageBackground = Defaults.string(forKey: AppSettings.ImageBackgroundKey).flatMap{ImageBackgrounds(rawValue: $0)} ?? .Checkerboard
+        let SavedSize = Defaults.integer(forKey: SVGImageLoader.RenderSizeKey)
+        SVGRenderSize = SavedSize == 0 ? SVGImageLoader.DefaultRenderSize
+            : min(max(SavedSize, SVGImageLoader.RenderSizes.lowerBound), SVGImageLoader.RenderSizes.upperBound)
     }
 }

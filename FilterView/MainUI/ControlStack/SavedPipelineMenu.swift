@@ -40,11 +40,20 @@ struct SavedPipelineMenu: View
         {
             Button("Edit in Pipeline Window")
             {
-                OpenWindow(id: PipelineWindow.ID)
-                Task
+                if Pipeline.IsOpen
                 {
-                    await Pipeline.Load(Entry.Pipeline, From: Entry.URL)
-                    Pipeline.MarkBaseline()
+                    // The window may hold changes that are not saved, so it asks about them before this replaces them.
+                    Pipeline.RequestLoad(Entry.Pipeline, From: Entry.URL)
+                    OpenWindow(id: PipelineWindow.ID)
+                }
+                else
+                {
+                    OpenWindow(id: PipelineWindow.ID)
+                    Task
+                    {
+                        await Pipeline.Load(Entry.Pipeline, From: Entry.URL)
+                        Pipeline.MarkBaseline()
+                    }
                 }
             }
             .help("Replaces the pipeline in the Pipeline window with this one.")

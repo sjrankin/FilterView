@@ -74,5 +74,6 @@ struct AppSettingsTests
         #expect(SettingsPages.Image.Title == "Image")
         #expect(!SettingsPages.Image.Glyph.isEmpty)
         #expect(SettingsPages.allCases.allSatisfy{!$0.Glyph.isEmpty && !$0.Title.isEmpty})
+        #expect(SettingsPages.allCases == [.Image, .Files], "Files comes after Image")
     }
 }

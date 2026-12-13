@@ -28,7 +28,6 @@ struct PipelineControls: View
 {
     @Environment(PipelineModel.self) private var Pipeline
     @Environment(\.openWindow) private var OpenWindow
-    @Environment(\.dismissWindow) private var DismissWindow
     /// True if a filter is selected, so there is something to add.
     var HasFilter: Bool
     /// Called when the user taps Set.
@@ -52,7 +51,8 @@ struct PipelineControls: View
                                                      }
                                                      else
                                                      {
-                                                         DismissWindow(id: PipelineWindow.ID)
+                                                         // The window asks about unsaved changes before it closes.
+                                                         Pipeline.RequestClose()
                                                      }
                                                  }))
                     .toggleStyle(.button)

@@ -33,6 +33,7 @@ struct PipelineWindow: View
     @Environment(PipelineModel.self) private var Pipeline
     @Environment(BatchModel.self) private var Batch
     @Environment(\.dismissWindow) private var DismissWindow
+    @Environment(\.openWindow) private var OpenWindow
     @State private var ShowExporter = false
     @State private var ExportDocument = ImageUtility.PNGImage(Data: Data())
     /// The file name the save dialog starts with.
@@ -46,6 +47,13 @@ struct PipelineWindow: View
     @State private var ConfirmCancel = false
     /// True while a save started by Cancel is being asked for, so the window closes when it is done.
     @State private var CloseAfterSave = false
+    /// True when closing the window is part of quitting the app, so the app quits once it has closed.
+    @State private var QuitAfterClose = false
+    /// A saved pipeline waiting to be opened here while the user decides about unsaved changes.
+    @State private var PendingLoad: PipelineLoadRequest? = nil
+    @State private var ConfirmReplace = false
+    /// True while a save asked for before opening `PendingLoad` is under way, so it is opened when the save is done.
+    @State private var LoadAfterSave = false
     /// The width the user has dragged the final image view to.
     @State private var FinalWidth: CGFloat = 280
     /// The width of the whole window, which limits the final image view.
@@ -165,20 +173,14 @@ struct PipelineWindow: View
                 }
                 Button("Cancel")
                 {
-                    if Pipeline.HasUnsavedChanges
-                    {
-                        ConfirmCancel = true
-                    }
-                    else
-                    {
-                        DismissWindow(id: PipelineWindow.ID)
-                    }
+                    AttemptClose()
                 }
                 .help("Throw away the changes made since the window opened, and close it.")
                 Button("Close")
                 {
-                    DismissWindow(id: PipelineWindow.ID)
+                    AttemptClose()
                 }
+                .help("Close the window. If the pipeline has changes that are not saved, you are asked whether to save them first.")
             }
             .padding()
         }
@@ -196,6 +198,47 @@ struct PipelineWindow: View
         {
             Text("Every filter, branch and merge is removed. Only the original image stays.")
         }
+        .confirmationDialog("Save changes before opening \(PendingLoad?.Name ?? "the pipeline")?", isPresented: $ConfirmReplace,
+                            presenting: PendingLoad)
+        {
+            Request in
+            Button("Save")
+            {
+                SaveThenLoad(Request)
+            }
+            Button("Don’t Save", role: .destructive)
+            {
+                LoadNow(Request)
+            }
+            Button("Cancel", role: .cancel)
+            {
+                PendingLoad = nil
+            }
+        }
+        message:
+        {
+            Request in
+            Text("The pipeline in this window has changes that are not saved. Opening \(Request.Name) replaces it, and Don’t Save throws them away.")
+        }
+        // Edit in Pipeline Window, while this window is open: ask about unsaved changes before the saved pipeline replaces them.
+        .onChange(of: Pipeline.LoadRequest)
+        {
+            _, Request in
+            guard let Request else
+            {
+                return
+            }
+            Pipeline.LoadRequest = nil
+            if Pipeline.HasUnsavedChanges
+            {
+                PendingLoad = Request
+                ConfirmReplace = true
+            }
+            else
+            {
+                LoadNow(Request)
+            }
+        }
         .confirmationDialog("Save changes to the pipeline?", isPresented: $ConfirmCancel)
         {
             Button("Save")
@@ -207,10 +250,13 @@ struct PipelineWindow: View
                 Task
                 {
                     await Pipeline.DiscardChanges()
-                    DismissWindow(id: PipelineWindow.ID)
+                    CloseWindow()
                 }
             }
-            Button("Keep Editing", role: .cancel) {}
+            Button("Keep Editing", role: .cancel)
+            {
+                QuitAfterClose = false
+            }
         }
         message:
         {
@@ -251,9 +297,23 @@ struct PipelineWindow: View
             // Closes the window if the save that Cancel asked for was done, and stays open if the user backed out of it.
             if CloseAfterSave && !Pipeline.HasUnsavedChanges
             {
-                DismissWindow(id: PipelineWindow.ID)
+                CloseWindow()
+            }
+            else
+            {
+                QuitAfterClose = false
             }
             CloseAfterSave = false
+            // Opens the saved pipeline that was waiting, if the save was done; if the user backed out, the current one stays.
+            if LoadAfterSave, let Request = PendingLoad, !Pipeline.HasUnsavedChanges
+            {
+                LoadNow(Request)
+            }
+            if LoadAfterSave
+            {
+                PendingLoad = nil
+                LoadAfterSave = false
+            }
         })
         {
             SavePipelineSheet()
@@ -261,6 +321,28 @@ struct PipelineWindow: View
         .sheet(isPresented: $ShowText)
         {
             PipelineTextSheet()
+        }
+        // The close button and ⌘W ask first when there are unsaved changes; the close button shows a dot while there are.
+        .background(WindowCloseGuard(IsEdited: Pipeline.HasUnsavedChanges)
+        {
+            if Pipeline.HasUnsavedChanges
+            {
+                Pipeline.RequestClose()
+                return false
+            }
+            return true
+        })
+        // A close asked for from outside the window: its close button, the main window's Pipeline toggle, or quitting.
+        .onChange(of: Pipeline.CloseRequest)
+        {
+            _, Request in
+            guard let Request else
+            {
+                return
+            }
+            Pipeline.CloseRequest = nil
+            QuitAfterClose = Request.QuitAfter
+            AttemptClose()
         }
         .onAppear
         {
@@ -275,6 +357,66 @@ struct PipelineWindow: View
         }
     }
 
+    /// Closes the window, first asking whether to save if the pipeline has changes that are not saved.
+    private func AttemptClose()
+    {
+        if Pipeline.HasUnsavedChanges
+        {
+            // The question is asked in this window, so it is brought to the front.
+            OpenWindow(id: PipelineWindow.ID)
+            ConfirmCancel = true
+        }
+        else
+        {
+            CloseWindow()
+        }
+    }
+
+    /// Closes the window, and quits the app if closing it was part of quitting.
+    private func CloseWindow()
+    {
+        DismissWindow(id: PipelineWindow.ID)
+        if QuitAfterClose
+        {
+            QuitAfterClose = false
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
+    /// Opens a saved pipeline in this window in place of the one it holds, as it is in its file.
+    /// - Parameter Request: The saved pipeline and its file.
+    private func LoadNow(_ Request: PipelineLoadRequest)
+    {
+        PendingLoad = nil
+        Task
+        {
+            await Pipeline.Load(Request.Pipeline, From: Request.URL)
+            Pipeline.MarkBaseline()
+        }
+    }
+
+    /// Saves the pipeline under its own name, or asks for a name if it has none, and then opens the saved pipeline that was asked for.
+    /// - Parameter Request: The saved pipeline to open once this one is saved.
+    private func SaveThenLoad(_ Request: PipelineLoadRequest)
+    {
+        if let Name = Pipeline.CurrentName
+        {
+            do
+            {
+                try Pipeline.Save(Name: Name, Directory: Pipeline.SaveFolder(Library: .Shared), Library: .Shared)
+                LoadNow(Request)
+                return
+            }
+            catch
+            {
+                // The name cannot be used as it is, so the save dialog explains and lets the user choose another.
+            }
+        }
+        PendingLoad = Request
+        LoadAfterSave = true
+        ShowSavePipeline = true
+    }
+
     /// Saves the pipeline under its own name, or asks for a name if it has none, and then closes the window.
     private func SaveThenClose()
     {
@@ -283,7 +425,7 @@ struct PipelineWindow: View
             do
             {
                 try Pipeline.Save(Name: Name, Directory: Pipeline.SaveFolder(Library: .Shared), Library: .Shared)
-                DismissWindow(id: PipelineWindow.ID)
+                CloseWindow()
                 return
             }
             catch

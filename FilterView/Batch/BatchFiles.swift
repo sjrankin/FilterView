@@ -209,6 +209,13 @@ nonisolated enum BatchFiles
         {
             return nil
         }
+        if SVGImageLoader.IsSVG(File)
+        {
+            // An SVG has no pixel size of its own; it is drawn at the size from Settings when it is loaded in full.
+            let Longest = Double(min(SVGImageLoader.RenderSize, ImageUtility.MaxLoadedPixelSize))
+            let Scale = Longest / Double(max(Loaded.width, Loaded.height))
+            return (Loaded, CGSize(width: (Double(Loaded.width) * Scale).rounded(), height: (Double(Loaded.height) * Scale).rounded()))
+        }
         return (Loaded, PixelSize(of: File) ?? CGSize(width: Loaded.width, height: Loaded.height))
     }
 

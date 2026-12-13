@@ -179,9 +179,15 @@ extension ImageUtility
     /// - Parameter URL: The image file.
     /// - Parameter MaxPixelSize: Longest side, in pixels, the image may have. Defaults to `MaxLoadedPixelSize`.
     /// - Returns: The image with its EXIF orientation applied (so iPhone photos are not rotated), scaled down if its longest
-    /// side is over `MaxPixelSize`. `nil` if the file cannot be read as an image.
+    /// side is over `MaxPixelSize`. An SVG file is drawn at the size chosen in Settings (no larger than `MaxPixelSize`). `nil` if
+    /// the file cannot be read as an image.
     nonisolated static func LoadImage(from URL: URL, MaxPixelSize: Int = MaxLoadedPixelSize) -> CGImage?
     {
+        // Image I/O cannot read SVG, which is drawn instead.
+        if SVGImageLoader.IsSVG(URL)
+        {
+            return SVGImageLoader.Render(URL, LongestSide: min(SVGImageLoader.RenderSize, MaxPixelSize))
+        }
         guard let Source = CGImageSourceCreateWithURL(URL as CFURL, nil) else
         {
             return nil

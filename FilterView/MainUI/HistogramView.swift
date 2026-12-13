@@ -22,13 +22,17 @@
 import SwiftUI
 
 /// The histogram of an image in three dimensions: the red, green and blue curves each stand upright on a line of their own, one behind
-/// the other, on a black background. Drag to turn the view, which shows what one curve hides of another; double-click to put the view
-/// back as it started. The mouse wheel, or a pinch, zooms. Heights are square roots of the counts, so small numbers can still be seen next to a tall spike.
+/// the other, on a black background. Drag to turn the view, which shows what one curve hides of another; double-click to glide the view
+/// back to where it started, over `ResetDuration`. The mouse wheel, or a pinch, zooms. Heights are square roots of the counts, so small numbers can still be seen next to a tall spike.
 struct HistogramView: View
 {
     /// How the view is turned when it starts and after a reset, in degrees.
     static let StartYaw = -28.0
     static let StartPitch = 24.0
+    /// The view as it starts, and as a double-click puts it back.
+    static let StartView = HistogramViewAngle(Yaw: StartYaw, Pitch: StartPitch, Zoom: 1.0)
+    /// How long the glide back to the starting view takes, in seconds.
+    static let ResetDuration = 1.5
 
     let Histogram: ColorHistogram
     /// How tall the graph is.
@@ -47,13 +51,40 @@ struct HistogramView: View
     #endif
     /// The turn and tilt when the current drag began.
     @State private var DragStart: (Yaw: Double, Pitch: Double)? = nil
+    /// While the view glides back to the start: where it glides from, and when it began. `Yaw`, `Pitch` and `Zoom` already hold
+    /// where it ends.
+    @State private var Glide: (From: HistogramViewAngle, Began: Date)? = nil
+    @Environment(\.accessibilityReduceMotion) private var ReduceMotion
+
+    /// The view as set, without any glide.
+    private var Settled: HistogramViewAngle
+    {
+        HistogramViewAngle(Yaw: Yaw, Pitch: Pitch, Zoom: Zoom)
+    }
+
+    /// The view as it is shown at a moment: part way along the glide while there is one.
+    private func Shown(At Moment: Date) -> HistogramViewAngle
+    {
+        guard let Glide else
+        {
+            return Settled
+        }
+        let Progress = Moment.timeIntervalSince(Glide.Began) / Self.ResetDuration
+        return HistogramViewAngle.Between(Glide.From, Settled, Progress: Progress)
+    }
 
     var body: some View
     {
-        Canvas
+        // Redrawn every frame only while gliding; a Canvas cannot be animated by SwiftUI, so the glide is drawn step by step.
+        TimelineView(.animation(paused: Glide == nil))
         {
-            Context, Size in
-            Draw(Context, Size)
+            Timeline in
+            let View = Shown(At: Timeline.date)
+            Canvas
+            {
+                Context, Size in
+                Draw(Context, Size, View)
+            }
         }
         .frame(height: Height)
         .background(.black, in: .rect(cornerRadius: 3))
@@ -63,6 +94,7 @@ struct HistogramView: View
                 .onChanged
                 {
                     Drag in
+                    StopGlide()
                     let Start = DragStart ?? (Yaw, Pitch)
                     DragStart = Start
                     Yaw = Start.Yaw + Drag.translation.width * 0.6
@@ -78,6 +110,7 @@ struct HistogramView: View
                 .onChanged
                 {
                     Pinch in
+                    StopGlide()
                     let Start = PinchStart ?? Zoom
                     PinchStart = Start
                     Zoom = Self.Clamped(Start * Pinch.magnification)
@@ -105,6 +138,7 @@ struct HistogramView: View
             WheelWatcher.Start
             {
                 Change in
+                StopGlide()
                 Zoom = Self.Clamped(Zoom * Change)
             }
         }
@@ -116,15 +150,48 @@ struct HistogramView: View
         // A double click is the one place a tap's count matters.
         .onTapGesture(count: 2)
         {
-            withAnimation
+            ResetView()
+        }
+        // Ends the glide once it has had its time.
+        .task(id: Glide?.Began)
+        {
+            guard Glide != nil else
             {
-                Yaw = Self.StartYaw
-                Pitch = Self.StartPitch
-                Zoom = 1.0
+                return
+            }
+            try? await Task.sleep(for: .seconds(Self.ResetDuration))
+            if !Task.isCancelled
+            {
+                Glide = nil
             }
         }
         .help("Drag to turn the histogram, scroll to zoom. Double-click to reset the view.")
         .accessibilityLabel("Three-dimensional color histogram")
+    }
+
+    /// Glides the view back to where it started, from wherever it is shown now (even part way through an earlier glide). With
+    /// Reduce Motion on, it goes back at once.
+    private func ResetView()
+    {
+        let From = Shown(At: .now)
+        Yaw = Self.StartYaw
+        Pitch = Self.StartPitch
+        Zoom = Self.StartView.Zoom
+        Glide = ReduceMotion || From == Self.StartView ? nil : (From, .now)
+    }
+
+    /// Ends a glide where it has got to, so a drag or zoom takes over from the view as it is shown.
+    private func StopGlide()
+    {
+        guard Glide != nil else
+        {
+            return
+        }
+        let Now = Shown(At: .now)
+        Glide = nil
+        Yaw = Now.Yaw
+        Pitch = Now.Pitch
+        Zoom = Now.Zoom
     }
 
     /// Keeps a zoom between a half and four times the starting size.
@@ -134,8 +201,11 @@ struct HistogramView: View
     }
 
     /// Draws the three curves, farthest first, so nearer ones cover them.
-    private func Draw(_ Context: GraphicsContext, _ Size: CGSize)
+    private func Draw(_ Context: GraphicsContext, _ Size: CGSize, _ View: HistogramViewAngle)
     {
+        let Yaw = View.Yaw
+        let Pitch = View.Pitch
+        let Zoom = View.Zoom
         let Peak = Double(max(Histogram.Red.max() ?? 0, Histogram.Green.max() ?? 0, Histogram.Blue.max() ?? 0)).squareRoot()
         guard Peak > 0 else
         {

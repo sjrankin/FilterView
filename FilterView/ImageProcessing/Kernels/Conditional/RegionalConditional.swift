@@ -166,7 +166,7 @@ final class RegionalConditional: ImageFilter
     /// - Parameter Pixels: 8-bit premultiplied RGBA.
     /// - Parameter Index: The pixel's number.
     /// - Parameter Tolerance: 0.0 to 1.0; red, green, and blue must all be at least `1 - Tolerance`.
-    private static func IsWhite(_ Pixels: [UInt8], _ Index: Int, _ Tolerance: Float) -> Bool
+    static func IsWhite(_ Pixels: [UInt8], _ Index: Int, _ Tolerance: Float) -> Bool
     {
         let Alpha = Float(Pixels[Index * 4 + 3]) / 255
         guard Alpha > 0 else

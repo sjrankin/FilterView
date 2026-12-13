@@ -23,7 +23,7 @@ import Foundation
 
 /// A property of a pixel that `RegionalConditional` cuts the image into regions by, and compares against the user's value. Every
 /// attribute is measured from 0.0 to 1.0.
-enum RegionAttributes: String, CaseIterable, Sendable
+nonisolated enum RegionAttributes: String, CaseIterable, Sendable
 {
     /// Rec. 709 brightness (luma) of the pixel.
     case Brightness = "BRIGHTNESS"

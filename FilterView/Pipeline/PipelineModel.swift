@@ -58,4 +58,27 @@ final class PipelineModel
     var BaselineURL: URL? = nil
     /// Something the user needs to be told, such as why a pipeline could not be added. Shown in the main window.
     var Problem: String? = nil
+    /// Set to ask the Pipeline window to close; it asks about unsaved changes first, and clears this. See `RequestClose`.
+    var CloseRequest: PipelineCloseRequest? = nil
+
+    /// Asks the Pipeline window to close. If the pipeline has changes that are not saved, the window asks whether to save them, and
+    /// the user can also keep editing.
+    /// - Parameter QuitAfter: True to quit the app once the window has closed.
+    func RequestClose(QuitAfter: Bool = false)
+    {
+        CloseRequest = PipelineCloseRequest(QuitAfter: QuitAfter)
+    }
+
+    /// Set to ask the open Pipeline window to open a saved pipeline in place of the one it holds; it asks about unsaved changes
+    /// first, and clears this. See `RequestLoad`.
+    var LoadRequest: PipelineLoadRequest? = nil
+
+    /// Asks the open Pipeline window to open a saved pipeline. If the pipeline it holds has changes that are not saved, the window
+    /// asks whether to save them first, and the user can also cancel.
+    /// - Parameter Saved: The saved pipeline.
+    /// - Parameter URL: The file it is in.
+    func RequestLoad(_ Saved: SavedPipeline, From URL: URL?)
+    {
+        LoadRequest = PipelineLoadRequest(Pipeline: Saved, URL: URL)
+    }
 }

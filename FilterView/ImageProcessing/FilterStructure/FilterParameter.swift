@@ -35,7 +35,8 @@ struct FilterParameter: Codable, Hashable, Identifiable, Sendable
     let Kind: Kinds
 
     /// The value used until the user changes it. Slider: a number. Toggle: `true` or `false`. Color: `RRGGBB` or `RRGGBBAA`.
-    /// Choice and Segments: the `Value` of one of the choices. Text: the text.
+    /// Choice and Segments: the `Value` of one of the choices. Text: the text. ImageHistogram: empty, or a chosen image's histogram.
+    /// Image and ImageLayers: empty.
     let Default: String
 
     /// Lowest value of a slider.
@@ -68,6 +69,15 @@ struct FilterParameter: Codable, Hashable, Identifiable, Sendable
         case Choice
         case Segments
         case Text
+        /// A reference image the user chooses. The value is the image's histogram, made by `ReferenceHistogram.Value`, so the
+        /// image file is not needed again. Empty when none has been chosen.
+        case ImageHistogram
+        /// An image file the user chooses, which the filter reads each time it runs. The value is made by `ChosenImage.Value`. Empty
+        /// when none has been chosen.
+        case Image
+        /// A list of image files the user chooses, each with how it is combined with the ones under it. The value is made by
+        /// `ImageLayer.Value`. Empty when there are none.
+        case ImageLayers
     }
 
     enum CodingKeys: String, CodingKey

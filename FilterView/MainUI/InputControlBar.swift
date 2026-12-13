@@ -45,10 +45,14 @@ struct InputControlBar: View
     var OnTakePhoto: () -> Void
     /// Called when the user taps Save. Must prepare `ExportDocument` and set `ShowExporter`.
     var OnSave: () async -> Void
+    /// Called when the user chooses Save as SVG. Must make the filtered image and ask how to trace it.
+    var OnSaveSVG: () async -> Void = {}
     /// True once a live video frame has arrived, so there is one to save.
     var HasFrame: Bool
     /// Called when the user taps Save Frame. Must prepare `ExportDocument` and set `ShowExporter`.
     var OnSaveFrame: () -> Void
+    /// Called when the user chooses Save Frame as SVG. Must ask how to trace the current frame.
+    var OnSaveFrameSVG: () -> Void = {}
     /// True while live video is being recorded.
     var IsRecording: Bool
     /// The finished recording, if any. Save saves it (again, if it was already saved) until the next recording replaces it.
@@ -153,7 +157,19 @@ struct InputControlBar: View
                         .foregroundStyle(.red)
                         .fixedSize()
                     }
-                    Button("Save Frame", systemImage: "camera.viewfinder")
+                    // Clicking saves the frame as PNG; the menu also offers it as SVG.
+                    Menu("Save Frame", systemImage: "camera.viewfinder")
+                    {
+                        Button("Save Frame as PNG…")
+                        {
+                            OnSaveFrame()
+                        }
+                        Button("Save Frame as SVG…")
+                        {
+                            OnSaveFrameSVG()
+                        }
+                    }
+                    primaryAction:
                     {
                         OnSaveFrame()
                     }
@@ -192,22 +208,57 @@ struct InputControlBar: View
                     .disabled(!CameraPicker.IsAvailable)
                     #endif
                 }
-                Button(BatchCount > 1 && InputSource == .Image ? "Save All" : "Save")
+                Group
                 {
-                    if InputSource == .Video
+                    if InputSource != .Video && !(BatchCount > 1 && InputSource == .Image)
                     {
-                        // Save the last recording. There is nothing to save until one has finished.
-                        ShowMovieExporter = true
+                        // Clicking saves as PNG; the menu also offers SVG, traced from the filtered image.
+                        Menu("Save")
+                        {
+                            Button("Save as PNG…")
+                            {
+                                Task
+                                {
+                                    await OnSave()
+                                }
+                            }
+                            Button("Save as SVG…")
+                            {
+                                Task
+                                {
+                                    await OnSaveSVG()
+                                }
+                            }
+                        }
+                        primaryAction:
+                        {
+                            Task
+                            {
+                                await OnSave()
+                            }
+                        }
+                        .fixedSize()
                     }
                     else
                     {
-                        Task
+                        Button(BatchCount > 1 && InputSource == .Image ? "Save All" : "Save")
                         {
-                            await OnSave()
+                            if InputSource == .Video
+                            {
+                                // Save the last recording. There is nothing to save until one has finished.
+                                ShowMovieExporter = true
+                            }
+                            else
+                            {
+                                Task
+                                {
+                                    await OnSave()
+                                }
+                            }
                         }
+                        .disabled(InputSource == .Video && (IsRecording || Movie == nil))
                     }
                 }
-                .disabled(InputSource == .Video && (IsRecording || Movie == nil))
                 .fileExporter(isPresented: $ShowExporter,
                               document: ExportDocument,
                               contentType: .png,

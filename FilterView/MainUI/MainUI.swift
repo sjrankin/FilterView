@@ -73,6 +73,8 @@ struct MainUI: View
     @State var ShowMovieExporter = false
     /// Shows the general settings dialog.
     @State var ShowSettings = false
+    /// A picture waiting to be saved as SVG, which shows `SVGExportSheet`.
+    @State var SVGRequest: SVGExportRequest? = nil
     /// The color histogram of the processed image. `nil` until it has been made.
     @State var Histogram: ColorHistogram? = nil
     /// The color histogram of the source image, or of the newest live video frame. `nil` until it has been made.
@@ -158,9 +160,7 @@ struct MainUI: View
                     if InputSource == .Video || !Batch.IsActive,
                        let Counts = Histogram
                     {
-                        HistogramView(Histogram: Counts)
-                            // A quarter of the width of the image area.
-                            .containerRelativeFrame(.horizontal) { Width, _ in Width * 0.25 }
+                        CollapsibleHistogram(Histogram: Counts)
                             .padding(.leading)
                     }
                     VStack(alignment: .leading)
@@ -175,8 +175,10 @@ struct MainUI: View
                                         OnReset: ResetToBuiltInImage,
                                         OnTakePhoto: { ShowCamera = true },
                                         OnSave: PrepareExport,
+                                        OnSaveSVG: PrepareSVGExport,
                                         HasFrame: LiveImage != nil,
                                         OnSaveFrame: SaveLiveFrame,
+                                        OnSaveFrameSVG: SaveLiveFrameAsSVG,
                                         IsRecording: IsRecording,
                                         Movie: LastMovie,
                                         ShowMovieExporter: $ShowMovieExporter,
@@ -244,6 +246,10 @@ struct MainUI: View
         .sheet(isPresented: $ShowSettings)
         {
             SettingsView()
+        }
+        .sheet(item: $SVGRequest)
+        {
+            SVGExportSheet(Request: $0)
         }
         .onAppear
         {

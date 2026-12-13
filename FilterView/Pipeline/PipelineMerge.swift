@@ -22,8 +22,9 @@
 import CoreImage
 import CoreGraphics
 
-/// How two pipeline images are combined. Every mode except `Mix` is a CoreImage blend or compositing filter.
-enum MergeModes: String, CaseIterable, Identifiable
+/// How two pipeline images are combined. Every mode except `Mix` is a CoreImage blend or compositing filter. Also used by the Combine
+/// Images filter, which runs away from the main actor.
+nonisolated enum MergeModes: String, CaseIterable, Identifiable, Sendable
 {
     case Mix = "Mix"
     case SourceOver = "Over"

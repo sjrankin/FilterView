@@ -56,6 +56,9 @@ class FilterServer
         Register(MetalBrightnessInvert.FilterName, MetalBrightnessInvert())
         Register(ColorBrightnessInvert.FilterName, ColorBrightnessInvert())
         Register(ChannelSwap.FilterName, ChannelSwap())
+        Register(ChannelSwap2.FilterName, ChannelSwap2())
+        Register(MetalLines.FilterName, MetalLines())
+        Register(MetalCheckerboard.FilterName, MetalCheckerboard())
         Register(MirrorImage.FilterName, MirrorImage())
         Register(MetalKuwahara.FilterName, MetalKuwahara())
         Register(MPSSobel.FilterName, MPSSobel())
@@ -79,6 +82,16 @@ class FilterServer
         Register(ColorRegion.FilterName, ColorRegion())
         Register(Stipple.FilterName, Stipple())
         Register(KMeansColor.FilterName, KMeansColor())
+        Register(BlockColorSort.FilterName, BlockColorSort())
+        Register(LineColorSort.FilterName, LineColorSort())
+        Register(PixelColorSort.FilterName, PixelColorSort())
+        Register(RegionSmoothing.FilterName, RegionSmoothing())
+        Register(AccelerateBlur.FilterName, AccelerateBlur())
+        Register(AccelerateBokeh.FilterName, AccelerateBokeh())
+        Register(AccelerateHistogramMatch.FilterName, AccelerateHistogramMatch())
+        Register(AccelerateContrast.FilterName, AccelerateContrast())
+        Register(AccelerateColorTone.FilterName, AccelerateColorTone())
+        Register(AccelerateMorphology.FilterName, AccelerateMorphology())
         Register(CIGaussianBlur.FilterName, CIGaussianBlur())
         Register(CIMedian.FilterName, CIMedian())
         Register(CIMorphologyGradient.FilterName, CIMorphologyGradient())
@@ -146,9 +159,14 @@ class FilterServer
         Register(OpenCVMorphology.FilterName, OpenCVMorphology())
         Register(OpenCVBayerDemosaic.FilterName, OpenCVBayerDemosaic())
         #endif
+        Register(CombineImages.FilterName, CombineImages())
+        Register(CombineChannels.FilterName, CombineChannels())
         let Regional = RegionalConditional()
         Regional.Server = self
         Register(RegionalConditional.FilterName, Regional)
+        let DualRegional = DualRegionalConditional()
+        DualRegional.Server = self
+        Register(DualRegionalConditional.FilterName, DualRegional)
         let SavedPipelines = SavedPipelineFilter()
         SavedPipelines.Server = self
         Register(SavedPipelineFilter.FilterName, SavedPipelines)
@@ -175,20 +193,19 @@ class FilterServer
     }
     
     /// Returns a list of image filter names.
-    /// - Parameter InOrder: If true, the filter names are in the order `Infrastructure`, `Metal`, `CoreImage`, `CPU`, and `Conditional`,
-    /// and internally in each group, in the order defined in `init`. Otherwise, the image filter names are returned in an
-    /// arbitrary order since they are stored in a dictionary.
+    /// - Parameter InOrder: If true, the filter names are grouped by type, in the order of `ImageFilterTypes.ListOrder`
+    /// (`Infrastructure`, `Metal`, `CoreImage`, `CPU`, `Accelerate`, `OpenCV`, `Conditional`, `Combine`), and internally in each group, in the
+    /// order defined in `init`. Otherwise, the filter names are returned in the order they were registered.
     /// - Returns: Array of filter names.
     func GetFilterList(InOrder: Bool = true) -> [String]
     {
         if InOrder
         {
-            let Infrastructure = FilterOrder.filter{BuiltInFilters[$0]?.FilterType == .Infrastructure}
-            let Metal = FilterOrder.filter{BuiltInFilters[$0]?.FilterType == .Metal}
-            let CoreImage = FilterOrder.filter{BuiltInFilters[$0]?.FilterType == .CoreImage}
-            let CPU = FilterOrder.filter{BuiltInFilters[$0]?.FilterType == .CPU}
-            let Conditional = FilterOrder.filter{BuiltInFilters[$0]?.FilterType == .Conditional}
-            return Infrastructure + Metal + CoreImage + CPU + Conditional
+            return ImageFilterTypes.ListOrder.flatMap
+            {
+                Kind in
+                FilterOrder.filter{BuiltInFilters[$0]?.FilterType == Kind}
+            }
         }
         else
         {

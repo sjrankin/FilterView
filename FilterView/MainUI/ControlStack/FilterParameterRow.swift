@@ -151,6 +151,15 @@ struct FilterParameterRow: View
                         .textFieldStyle(.roundedBorder)
                 }
 
+            case .ImageHistogram:
+                ReferenceImageRow(Title: Parameter.Title, Value: Current, OnChoose: Commit)
+
+            case .Image:
+                ChosenImageRow(Title: Parameter.Title, Value: Current, OnChoose: Commit)
+
+            case .ImageLayers:
+                ImageLayersRow(Title: Parameter.Title, Value: Current, OnChange: Commit)
+
             case .Segments:
                 VStack(alignment: .leading)
                 {

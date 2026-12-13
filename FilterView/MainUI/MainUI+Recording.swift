@@ -69,4 +69,15 @@ extension MainUI
         ExportDocument = ImageUtility.PNGImage(Data: Encoded)
         ShowExporter = true
     }
+
+    /// Save Frame as SVG: asks how to trace the newest filtered frame (`SVGExportSheet`).
+    func SaveLiveFrameAsSVG()
+    {
+        guard let Frame = LiveImage,
+              let Result = ImageUtility.ImageToCGImage(Frame) else
+        {
+            return
+        }
+        SVGRequest = SVGExportRequest(Image: Result, Name: "Frame")
+    }
 }

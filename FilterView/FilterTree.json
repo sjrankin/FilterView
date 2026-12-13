@@ -90,6 +90,47 @@
                     ]
                 },
                 {
+                    "Name": "Color Channel Swap 2",
+                    "Filter": "Channel Swap 2",
+                    "Parameters": [
+                        { "Key": "MODE", "Title": "Channels", "Type": "Segments", "Default": "RGB", "Choices": [ { "Title": "RGB", "Value": "RGB" }, { "Title": "CMYK", "Value": "CMYK" } ] },
+                        { "Key": "RED", "Title": "Red From", "Type": "Choice", "Default": "RED", "Choices": [ { "Title": "Red", "Value": "RED" }, { "Title": "Green", "Value": "GREEN" }, { "Title": "Blue", "Value": "BLUE" } ], "EnabledWhen": { "Key": "MODE", "Values": ["RGB"] } },
+                        { "Key": "GREEN", "Title": "Green From", "Type": "Choice", "Default": "GREEN", "Choices": [ { "Title": "Red", "Value": "RED" }, { "Title": "Green", "Value": "GREEN" }, { "Title": "Blue", "Value": "BLUE" } ], "EnabledWhen": { "Key": "MODE", "Values": ["RGB"] } },
+                        { "Key": "BLUE", "Title": "Blue From", "Type": "Choice", "Default": "BLUE", "Choices": [ { "Title": "Red", "Value": "RED" }, { "Title": "Green", "Value": "GREEN" }, { "Title": "Blue", "Value": "BLUE" } ], "EnabledWhen": { "Key": "MODE", "Values": ["RGB"] } },
+                        { "Key": "CYAN", "Title": "Cyan From", "Type": "Choice", "Default": "CYAN", "Choices": [ { "Title": "Cyan", "Value": "CYAN" }, { "Title": "Magenta", "Value": "MAGENTA" }, { "Title": "Yellow", "Value": "YELLOW" }, { "Title": "Black", "Value": "BLACK" } ], "EnabledWhen": { "Key": "MODE", "Values": ["CMYK"] } },
+                        { "Key": "MAGENTA", "Title": "Magenta From", "Type": "Choice", "Default": "MAGENTA", "Choices": [ { "Title": "Cyan", "Value": "CYAN" }, { "Title": "Magenta", "Value": "MAGENTA" }, { "Title": "Yellow", "Value": "YELLOW" }, { "Title": "Black", "Value": "BLACK" } ], "EnabledWhen": { "Key": "MODE", "Values": ["CMYK"] } },
+                        { "Key": "YELLOW", "Title": "Yellow From", "Type": "Choice", "Default": "YELLOW", "Choices": [ { "Title": "Cyan", "Value": "CYAN" }, { "Title": "Magenta", "Value": "MAGENTA" }, { "Title": "Yellow", "Value": "YELLOW" }, { "Title": "Black", "Value": "BLACK" } ], "EnabledWhen": { "Key": "MODE", "Values": ["CMYK"] } },
+                        { "Key": "BLACK", "Title": "Black From", "Type": "Choice", "Default": "BLACK", "Choices": [ { "Title": "Cyan", "Value": "CYAN" }, { "Title": "Magenta", "Value": "MAGENTA" }, { "Title": "Yellow", "Value": "YELLOW" }, { "Title": "Black", "Value": "BLACK" } ], "EnabledWhen": { "Key": "MODE", "Values": ["CMYK"] } }
+                    ]
+                },
+                {
+                    "Name": "Patterns",
+                    "Children": [
+                        {
+                            "Name": "Lines", "Filter": "Metal Lines",
+                            "Parameters": [
+                                { "Key": "ORIENTATION", "Title": "Direction", "Type": "Segments", "Default": "VERTICAL", "Choices": [ { "Title": "Vertical", "Value": "VERTICAL" }, { "Title": "Horizontal", "Value": "HORIZONTAL" } ] },
+                                { "Key": "THICKNESS", "Title": "Thickness", "Type": "Slider", "Min": 1, "Max": 200, "Step": 1, "Default": "8" },
+                                { "Key": "GAP", "Title": "Gap", "Type": "Slider", "Min": 1, "Max": 200, "Step": 1, "Default": "8" },
+                                { "Key": "FILL", "Title": "Fill With", "Type": "Segments", "Default": "COLOR", "Choices": [ { "Title": "Color", "Value": "COLOR" }, { "Title": "Inverted Image", "Value": "INVERTED" } ] },
+                                { "Key": "COLOR", "Title": "Line Color", "Type": "Color", "Default": "000000FF", "EnabledWhen": { "Key": "FILL", "Values": ["COLOR"] } },
+                                { "Key": "BLEND", "Title": "Show Image Through", "Type": "Toggle", "Default": "false", "EnabledWhen": { "Key": "FILL", "Values": ["COLOR"] } },
+                                { "Key": "GRAYSCALE", "Title": "Gray Elsewhere", "Type": "Toggle", "Default": "false" }
+                            ]
+                        },
+                        {
+                            "Name": "Checkerboard", "Filter": "Metal Checkerboard",
+                            "Parameters": [
+                                { "Key": "SIZE", "Title": "Square Size", "Type": "Slider", "Min": 1, "Max": 200, "Step": 1, "Default": "16" },
+                                { "Key": "FILL", "Title": "Fill With", "Type": "Segments", "Default": "COLOR", "Choices": [ { "Title": "Color", "Value": "COLOR" }, { "Title": "Inverted Image", "Value": "INVERTED" } ] },
+                                { "Key": "COLOR", "Title": "Square Color", "Type": "Color", "Default": "000000FF", "EnabledWhen": { "Key": "FILL", "Values": ["COLOR"] } },
+                                { "Key": "BLEND", "Title": "Show Image Through", "Type": "Toggle", "Default": "false", "EnabledWhen": { "Key": "FILL", "Values": ["COLOR"] } },
+                                { "Key": "GRAYSCALE", "Title": "Gray Elsewhere", "Type": "Toggle", "Default": "false" }
+                            ]
+                        }
+                    ]
+                },
+                {
                     "Name": "Color Scale",
                     "Filter": "ColorScale",
                     "Parameters": [
@@ -281,12 +322,160 @@
                         { "Key": "CLEARWHITE", "Title": "Make White In Result Transparent", "Type": "Toggle", "Default": "false" },
                         { "Key": "WHITETOLERANCE", "Title": "White Tolerance", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.01, "Default": "0.1", "EnabledWhen": { "Key": "CLEARWHITE", "Values": ["true"] } }
                     ]
+                },
+                {
+                    "Name": "Regional Conditional (Above & Below)",
+                    "Filter": "Dual Regional Conditional",
+                    "Parameters": [
+                        {
+                            "Key": "FILTERABOVE", "Title": "Filter Above Value", "Type": "Choice", "Default": "Metal Invert",
+                            "Choices": [
+                                    { "Title": "None (leave as is)", "Value": "NONE" },
+                                    { "Title": "Invert", "Value": "Metal Invert" },
+                                    { "Title": "Grayscale", "Value": "CI Grayscale" },
+                                    { "Title": "Noir", "Value": "CI Noir" },
+                                    { "Title": "Pixellate", "Value": "CI Pixellate" },
+                                    { "Title": "Gaussian Blur", "Value": "CI Gaussian Blur" },
+                                    { "Title": "Posterize", "Value": "CI Color Posterize" },
+                                    { "Title": "Kuwahara", "Value": "Metal Kuwahara" },
+                                    { "Title": "Stipple", "Value": "Stipple" },
+                                    { "Title": "Sobel", "Value": "MPS Sobel" },
+                                    { "Title": "Brightness Invert", "Value": "Metal Bright Invert" },
+                                    { "Title": "Line Screen", "Value": "CI LineScreen" }
+                            ]
+                        },
+                        {
+                            "Key": "FILTERBELOW", "Title": "Filter Below Value", "Type": "Choice", "Default": "CI Grayscale",
+                            "Choices": [
+                                    { "Title": "None (leave as is)", "Value": "NONE" },
+                                    { "Title": "Invert", "Value": "Metal Invert" },
+                                    { "Title": "Grayscale", "Value": "CI Grayscale" },
+                                    { "Title": "Noir", "Value": "CI Noir" },
+                                    { "Title": "Pixellate", "Value": "CI Pixellate" },
+                                    { "Title": "Gaussian Blur", "Value": "CI Gaussian Blur" },
+                                    { "Title": "Posterize", "Value": "CI Color Posterize" },
+                                    { "Title": "Kuwahara", "Value": "Metal Kuwahara" },
+                                    { "Title": "Stipple", "Value": "Stipple" },
+                                    { "Title": "Sobel", "Value": "MPS Sobel" },
+                                    { "Title": "Brightness Invert", "Value": "Metal Bright Invert" },
+                                    { "Title": "Line Screen", "Value": "CI LineScreen" }
+                            ]
+                        },
+                        {
+                            "Key": "ATTRIBUTE", "Title": "Make Regions By", "Type": "Choice", "Default": "BRIGHTNESS",
+                            "Choices": [
+                                { "Title": "Brightness", "Value": "BRIGHTNESS" },
+                                { "Title": "Hue", "Value": "HUE" },
+                                { "Title": "Saturation", "Value": "SATURATION" },
+                                { "Title": "Red", "Value": "RED" },
+                                { "Title": "Green", "Value": "GREEN" },
+                                { "Title": "Blue", "Value": "BLUE" }
+                            ]
+                        },
+                        { "Key": "BANDS", "Title": "Region Detail", "Type": "Slider", "Min": 2, "Max": 16, "Step": 1, "Default": "8" },
+                        { "Key": "VALUE", "Title": "Value", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.01, "Default": "0.5" },
+                        { "Key": "CLEARWHITE", "Title": "Make White In Result Transparent", "Type": "Toggle", "Default": "false" },
+                        { "Key": "WHITETOLERANCE", "Title": "White Tolerance", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.01, "Default": "0.1", "EnabledWhen": { "Key": "CLEARWHITE", "Values": ["true"] } }
+                    ]
                 }
             ]
         },
         {
             "Name": "CPU",
             "Children": [
+                {
+                    "Name": "Color Sort",
+                    "Children": [
+                        {
+                            "Name": "Blocks",
+                            "Filter": "Block Color Sort",
+                            "Parameters": [
+                                { "Key": "SIZE", "Title": "Block Size", "Type": "Slider", "Min": 2, "Max": 256, "Step": 1, "Default": "16" },
+                                {
+                                    "Key": "SORTBY", "Title": "Sort By", "Type": "Segments", "Default": "HUE",
+                                    "Choices": [
+                                        { "Title": "Hue", "Value": "HUE" },
+                                        { "Title": "Saturation", "Value": "SATURATION" },
+                                        { "Title": "Brightness", "Value": "BRIGHTNESS" }
+                                    ]
+                                },
+                                {
+                                    "Key": "ORDER", "Title": "Order", "Type": "Segments", "Default": "ASCENDING",
+                                    "Choices": [
+                                        { "Title": "Ascending", "Value": "ASCENDING" },
+                                        { "Title": "Descending", "Value": "DESCENDING" }
+                                    ]
+                                },
+                                {
+                                    "Key": "EDGES", "Title": "Leftover Edges", "Type": "Segments", "Default": "LEAVE",
+                                    "Choices": [
+                                        { "Title": "Leave", "Value": "LEAVE" },
+                                        { "Title": "Crop", "Value": "CROP" },
+                                        { "Title": "Grayscale", "Value": "GRAYSCALE" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "Name": "Lines",
+                            "Filter": "Line Color Sort",
+                            "Parameters": [
+                                {
+                                    "Key": "ORIENTATION", "Title": "Lines", "Type": "Segments", "Default": "HORIZONTAL",
+                                    "Choices": [
+                                        { "Title": "Horizontal", "Value": "HORIZONTAL" },
+                                        { "Title": "Vertical", "Value": "VERTICAL" }
+                                    ]
+                                },
+                                { "Key": "THICKNESS", "Title": "Line Thickness", "Type": "Slider", "Min": 1, "Max": 64, "Step": 1, "Default": "1" },
+                                {
+                                    "Key": "SORTBY", "Title": "Sort By", "Type": "Segments", "Default": "HUE",
+                                    "Choices": [
+                                        { "Title": "Hue", "Value": "HUE" },
+                                        { "Title": "Saturation", "Value": "SATURATION" },
+                                        { "Title": "Brightness", "Value": "BRIGHTNESS" }
+                                    ]
+                                },
+                                {
+                                    "Key": "ORDER", "Title": "Order", "Type": "Segments", "Default": "ASCENDING",
+                                    "Choices": [
+                                        { "Title": "Ascending", "Value": "ASCENDING" },
+                                        { "Title": "Descending", "Value": "DESCENDING" }
+                                    ]
+                                },
+                                {
+                                    "Key": "EDGES", "Title": "Leftover Edges", "Type": "Segments", "Default": "LEAVE",
+                                    "Choices": [
+                                        { "Title": "Leave", "Value": "LEAVE" },
+                                        { "Title": "Crop", "Value": "CROP" },
+                                        { "Title": "Grayscale", "Value": "GRAYSCALE" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "Name": "Pixels",
+                            "Filter": "Pixel Color Sort",
+                            "Parameters": [
+                                {
+                                    "Key": "SORTBY", "Title": "Sort By", "Type": "Segments", "Default": "HUE",
+                                    "Choices": [
+                                        { "Title": "Hue", "Value": "HUE" },
+                                        { "Title": "Saturation", "Value": "SATURATION" },
+                                        { "Title": "Brightness", "Value": "BRIGHTNESS" }
+                                    ]
+                                },
+                                {
+                                    "Key": "ORDER", "Title": "Order", "Type": "Segments", "Default": "ASCENDING",
+                                    "Choices": [
+                                        { "Title": "Ascending", "Value": "ASCENDING" },
+                                        { "Title": "Descending", "Value": "DESCENDING" }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
                 {
                     "Name": "Clustering",
                     "Children": [
@@ -356,6 +545,119 @@
                                 { "Key": "TEXTCOLOR", "Title": "Text Color", "Type": "Color", "Default": "000000FF" }
                             ]
                         }
+                    ]
+                }
+            ]
+        },
+        {
+            "Name": "Accelerate",
+            "Children": [
+                {
+                    "Name": "Blur",
+                    "Filter": "Accelerate Blur",
+                    "Parameters": [
+                        {
+                            "Key": "TYPE", "Title": "Blur Type", "Type": "Segments", "Default": "GAUSSIAN",
+                            "Choices": [
+                                { "Title": "Gaussian", "Value": "GAUSSIAN" },
+                                { "Title": "Tent", "Value": "TENT" },
+                                { "Title": "Box", "Value": "BOX" }
+                            ]
+                        },
+                        { "Key": "RADIUS", "Title": "Radius (pixels)", "Type": "Slider", "Min": 1, "Max": 100, "Step": 1, "Default": "8" }
+                    ]
+                },
+                {
+                    "Name": "Bokeh",
+                    "Filter": "Accelerate Bokeh",
+                    "Parameters": [
+                        {
+                            "Key": "SHAPE", "Title": "Aperture Shape", "Type": "Choice", "Default": "HEXAGON",
+                            "Choices": [
+                                { "Title": "Hexagon", "Value": "HEXAGON" },
+                                { "Title": "Pentagon", "Value": "PENTAGON" },
+                                { "Title": "Octagon", "Value": "OCTAGON" },
+                                { "Title": "Triangle", "Value": "TRIANGLE" },
+                                { "Title": "Square", "Value": "SQUARE" },
+                                { "Title": "Circle", "Value": "CIRCLE" }
+                            ]
+                        },
+                        { "Key": "RADIUS", "Title": "Size (pixels)", "Type": "Slider", "Min": 1, "Max": 40, "Step": 1, "Default": "10" },
+                        { "Key": "ROTATION", "Title": "Rotation (degrees)", "Type": "Slider", "Min": 0, "Max": 360, "Step": 1, "Default": "0" },
+                        { "Key": "SOFTEN", "Title": "Soften", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.05, "Default": "0" }
+                    ]
+                },
+                {
+                    "Name": "Match Histogram",
+                    "Filter": "Accelerate Histogram Match",
+                    "Parameters": [
+                        { "Key": "REFERENCE", "Title": "Take Colors From", "Type": "ImageHistogram", "Default": "" },
+                        { "Key": "STRENGTH", "Title": "Strength", "Type": "Slider", "Min": 0, "Max": 1, "Step": 0.05, "Default": "1" }
+                    ]
+                },
+                {
+                    "Name": "Histogram Contrast",
+                    "Filter": "Accelerate Histogram Contrast",
+                    "Parameters": [
+                        {
+                            "Key": "METHOD", "Title": "Method", "Type": "Segments", "Default": "EQUALIZE",
+                            "Choices": [
+                                { "Title": "Equalize", "Value": "EQUALIZE" },
+                                { "Title": "Stretch", "Value": "STRETCH" },
+                                { "Title": "Ends-In Stretch", "Value": "ENDSIN" }
+                            ]
+                        },
+                        { "Key": "LOW", "Title": "Clip Darkest %", "Type": "Slider", "Min": 0, "Max": 49, "Step": 1, "Default": "1", "EnabledWhen": { "Key": "METHOD", "Values": ["ENDSIN"] } },
+                        { "Key": "HIGH", "Title": "Clip Lightest %", "Type": "Slider", "Min": 0, "Max": 49, "Step": 1, "Default": "1", "EnabledWhen": { "Key": "METHOD", "Values": ["ENDSIN"] } }
+                    ]
+                },
+                {
+                    "Name": "Color & Tone",
+                    "Filter": "Accelerate Color Tone",
+                    "Parameters": [
+                        { "Key": "EXPOSURE", "Title": "Exposure (stops)", "Type": "Slider", "Min": -3, "Max": 3, "Step": 0.05, "Default": "0" },
+                        { "Key": "CONTRAST", "Title": "Contrast", "Type": "Slider", "Min": 0, "Max": 2, "Step": 0.01, "Default": "1" },
+                        { "Key": "GAMMA", "Title": "Gamma (midtones)", "Type": "Slider", "Min": 0.2, "Max": 5, "Step": 0.05, "Default": "1" },
+                        { "Key": "SATURATION", "Title": "Saturation", "Type": "Slider", "Min": 0, "Max": 3, "Step": 0.01, "Default": "1" },
+                        { "Key": "TEMPERATURE", "Title": "Temperature", "Type": "Slider", "Min": -1, "Max": 1, "Step": 0.01, "Default": "0" },
+                        { "Key": "TINT", "Title": "Tint", "Type": "Slider", "Min": -1, "Max": 1, "Step": 0.01, "Default": "0" }
+                    ]
+                },
+                {
+                    "Name": "Morphology",
+                    "Filter": "Accelerate Morphology",
+                    "Parameters": [
+                        {
+                            "Key": "OPERATION", "Title": "Operation", "Type": "Choice", "Default": "DILATE",
+                            "Choices": [
+                                { "Title": "Dilate (grow light areas)", "Value": "DILATE" },
+                                { "Title": "Erode (shrink light areas)", "Value": "ERODE" },
+                                { "Title": "Open (remove light specks)", "Value": "OPEN" },
+                                { "Title": "Close (fill dark specks)", "Value": "CLOSE" },
+                                { "Title": "Gradient (outlines)", "Value": "GRADIENT" },
+                                { "Title": "Top Hat (small light details)", "Value": "TOPHAT" },
+                                { "Title": "Black Hat (small dark details)", "Value": "BLACKHAT" }
+                            ]
+                        },
+                        {
+                            "Key": "SHAPE", "Title": "Shape", "Type": "Segments", "Default": "SQUARE",
+                            "Choices": [
+                                { "Title": "Square", "Value": "SQUARE" },
+                                { "Title": "Circle", "Value": "CIRCLE" }
+                            ]
+                        },
+                        { "Key": "RADIUS", "Title": "Radius (pixels)", "Type": "Slider", "Min": 1, "Max": 30, "Step": 1, "Default": "3" }
+                    ]
+                },
+                {
+                    "Name": "Region Smoothing",
+                    "Filter": "Region Smoothing",
+                    "Parameters": [
+                        { "Key": "AMOUNT", "Title": "Smoothing (pixels)", "Type": "Slider", "Min": 1, "Max": 50, "Step": 1, "Default": "6" },
+                        { "Key": "PASSES", "Title": "Passes", "Type": "Slider", "Min": 1, "Max": 5, "Step": 1, "Default": "1" },
+                        { "Key": "COLORS", "Title": "Colors (for a photo)", "Type": "Slider", "Min": 2, "Max": 32, "Step": 1, "Default": "8" },
+                        { "Key": "SOFT", "Title": "Soft Edges", "Type": "Toggle", "Default": "false" },
+                        { "Key": "SOFTNESS", "Title": "Edge Softness (pixels)", "Type": "Slider", "Min": 0.5, "Max": 8, "Step": 0.5, "Default": "1.5", "EnabledWhen": { "Key": "SOFT", "Values": ["true"] } }
                     ]
                 }
             ]
@@ -1247,6 +1549,38 @@
                                         { "Key": "CENTERY", "Title": "Center Y %", "Type": "Slider", "Min": 0, "Max": 100, "Step": 1, "Default": "50" }
                                     ]
                                 }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "Name": "Combine",
+                    "Children": [
+                        {
+                            "Name": "Images",
+                            "Filter": "Combine Images",
+                            "Parameters": [
+                                { "Key": "LAYERS", "Title": "Images Over This One", "Type": "ImageLayers", "Default": "" }
+                            ]
+                        },
+                        {
+                            "Name": "Color Channels",
+                            "Filter": "Combine Channels",
+                            "Parameters": [
+                                {
+                                    "Key": "MODEL", "Title": "Channels", "Type": "Segments", "Default": "RGB",
+                                    "Choices": [
+                                        { "Title": "RGB", "Value": "RGB" },
+                                        { "Title": "CMYK", "Value": "CMYK" }
+                                    ]
+                                },
+                                { "Key": "RED", "Title": "Red", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["RGB"] } },
+                                { "Key": "GREEN", "Title": "Green", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["RGB"] } },
+                                { "Key": "BLUE", "Title": "Blue", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["RGB"] } },
+                                { "Key": "CYAN", "Title": "Cyan", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["CMYK"] } },
+                                { "Key": "MAGENTA", "Title": "Magenta", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["CMYK"] } },
+                                { "Key": "YELLOW", "Title": "Yellow", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["CMYK"] } },
+                                { "Key": "BLACK", "Title": "Black", "Type": "Image", "Default": "", "EnabledWhen": { "Key": "MODEL", "Values": ["CMYK"] } }
                             ]
                         }
                     ]

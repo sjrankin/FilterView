@@ -1,0 +1,56 @@
+//
+//  MetalCheckerboard.swift
+//  FilterView
+//
+//  Created by Claude/Stuart Rankin on 12/12/26.
+//
+//  Copyright 2026 Stuart Rankin
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Foundation
+import CoreGraphics
+
+/// Paints a checkerboard into an image, using the `PatternCheckerboard` Metal kernel.
+struct MetalCheckerboard: ImageFilter
+{
+    static let FilterName = "Metal Checkerboard"
+
+    var FilterType: ImageFilterTypes
+    {
+        .Metal
+    }
+
+    /// Paints every other square of a checkerboard into the image. The top left square is painted.
+    /// - Parameter Input: The image to process.
+    /// - Parameter Options: Missing or unreadable values use the defaults.
+    ///   - "SIZE": Side of a square in pixels, at least 1. Default is 16.
+    ///   - "FILL": What the pattern shows: `COLOR` (default), or `INVERTED`, the image with its top left corner at the bottom right.
+    ///   - "COLOR": Square color, `RRGGBB` or `RRGGBBAA`. It replaces the pixels, so alpha 0 makes clear squares. Default is black.
+    ///   - "BLEND": `true` lays the color over the image instead, so the image shows through a color with alpha below 1.
+    ///   Default is false.
+    ///   - "GRAYSCALE": `true` turns the image in the other squares gray. Default is false.
+    /// - Returns: Processed image, the same size.
+    /// - Throws: Throws exceptions on error.
+    func ProcessImage(_ Input: CGImage, _ Options: [String: Any]?) async throws -> CGImage
+    {
+        let Color = FilterOptionValues.Color(Options, "COLOR", Default: [0, 0, 0, 1])
+        let Gray: Float = FilterOptionValues.Flag(Options, "GRAYSCALE") ? 1 : 0
+        let Blend: Float = FilterOptionValues.Flag(Options, "BLEND") ? 1 : 0
+        let Inverted: Float = FilterOptionValues.Text(Options, "FILL", Default: "COLOR") == "INVERTED" ? 1 : 0
+        let Size = min(max(FilterOptionValues.Number(Options, "SIZE", Default: 16), 1), 10_000)
+        let Parameters: [Float] = [Color[0], Color[1], Color[2], Color[3], Gray, Blend, Inverted, Float(Size)]
+        return try await MetalProcessor.Shared.Run(Kernel: "PatternCheckerboard", On: Input, Parameters: Parameters)
+    }
+}

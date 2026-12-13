@@ -22,11 +22,27 @@ import SwiftUI
 #if os(macOS)
 /// The macOS version should terminate the app when the last window (or only window) closes. This requires an `AppDelegate`, which iOS
 /// does not support. Hence the conditional compilation.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate
 {
+    /// The pipeline, so quitting can ask about its unsaved changes. Set by the app.
+    var Pipeline: PipelineModel? = nil
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool
     {
         return true
+    }
+
+    /// Quitting while the Pipeline window has unsaved changes asks about them first; the window quits the app once it has closed,
+    /// unless the user chooses to keep editing.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply
+    {
+        if let Pipeline, Pipeline.IsOpen, Pipeline.HasUnsavedChanges
+        {
+            Pipeline.RequestClose(QuitAfter: true)
+            return .terminateCancel
+        }
+        return .terminateNow
     }
 }
 #endif
@@ -49,6 +65,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate
             ContentView()
                 .environment(Pipeline)
                 .environment(Batch)
+                #if os(macOS)
+                .onAppear
+                {
+                    Delegate.Pipeline = Pipeline
+                }
+                #endif
         }
 #if os(macOS)
         Window("Pipeline", id: PipelineWindow.ID)

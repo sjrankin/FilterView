@@ -33,7 +33,7 @@ protocol ImageFilter: Sendable
 }
 
 /// Types of filters.
-enum ImageFilterTypes
+enum ImageFilterTypes: CaseIterable
 {
     /// Built-in CoreImage filter.
     case CoreImage
@@ -48,6 +48,14 @@ enum ImageFilterTypes
     case OpenCV
     /// Filters that run another filter on only some parts of an image, chosen by a condition.
     case Conditional
+    /// Filters built on Apple's Accelerate framework (vImage and vDSP): vectorized CPU code, much faster than plain CPU filters.
+    case Accelerate
+    /// Filters that combine the image with other images the user chooses.
+    case Combine
+
+    /// The order the types are listed in by `FilterServer.GetFilterList`. Every type must be here, or its filters are left out of
+    /// that list; a test checks this.
+    static let ListOrder: [ImageFilterTypes] = [.Infrastructure, .Metal, .CoreImage, .CPU, .Accelerate, .OpenCV, .Conditional, .Combine]
 }
 
 /// A filter that makes its picture from nothing and uses only the size of the image it is given, such as the sunbeams. Meant to be

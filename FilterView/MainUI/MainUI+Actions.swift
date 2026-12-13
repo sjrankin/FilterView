@@ -281,9 +281,22 @@ extension MainUI
             await Batch.SaveAll(From: .Main, Transform: ActiveTransform)
             return
         }
-        guard var Result = ImageUtility.ImageToCGImage(SourceImage) else
+        guard let Result = await FilteredImage(),
+              let Encoded = ImageUtility.ImageEncoder.PNGData(Result) else
         {
             return
+        }
+        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
+        ShowExporter = true
+    }
+
+    /// The source image with the current filter (or the regions' filters) run on it, as it is saved. If the filter fails, the
+    /// unfiltered image. `nil` if there is no image.
+    func FilteredImage() async -> CGImage?
+    {
+        guard var Result = ImageUtility.ImageToCGImage(SourceImage) else
+        {
+            return nil
         }
         if let Transform = ActiveTransform
         {
@@ -299,12 +312,17 @@ extension MainUI
                 #endif
             }
         }
-        guard let Encoded = ImageUtility.ImageEncoder.PNGData(Result) else
+        return Result
+    }
+
+    /// Save as SVG: filters the image as Save does, then asks how to trace it (`SVGExportSheet`).
+    func PrepareSVGExport() async
+    {
+        guard let Result = await FilteredImage() else
         {
             return
         }
-        ExportDocument = ImageUtility.PNGImage(Data: Encoded)
-        ShowExporter = true
+        SVGRequest = SVGExportRequest(Image: Result, Name: "Filtered")
     }
 
     /// Counts the colors of the source image for the histogram beside its thumbnail.

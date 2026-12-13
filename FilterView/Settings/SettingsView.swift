@@ -42,6 +42,9 @@ struct SettingsView: View
                     {
                         case .Image:
                             ImageSettingsPage(Settings: Settings)
+
+                        case .Files:
+                            FileSettingsPage(Settings: Settings)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
