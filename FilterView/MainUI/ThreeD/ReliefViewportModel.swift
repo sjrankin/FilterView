@@ -46,6 +46,8 @@ final class ReliefViewportModel
 
     /// True while the tour is flying.
     private(set) var IsTouring = false
+    /// Counts the pictures shown during the tour, apart from the app's other frame counting.
+    @ObservationIgnored private(set) var TourFrames = FrameRateMeter()
 
     /// Where the tour's camera is now.
     @ObservationIgnored private(set) var TourViewpoint: ReliefViewpoint? = nil
@@ -122,6 +124,7 @@ final class ReliefViewportModel
         CancelTour()
         ClearPreview()
         IsTouring = true
+        TourFrames = FrameRateMeter()
         IsInteracting = true
         let Longest = max(Size.width, Size.height, 1)
         let Scale = min(CGFloat(ReliefViewportModel.TourSize) / Longest, 1)
@@ -137,12 +140,13 @@ final class ReliefViewportModel
                 let Field = ReliefHeightField(Grid: Scene.Grid, Colors: Scene.Colors(), Settings: Settings)
                 let From = Camera.Viewpoint(SceneSize: Scene.Grid.SceneSize, Aspect: TourAspect)
                 let Home = ReliefCamera().Viewpoint(SceneSize: Scene.Grid.SceneSize, Aspect: TourAspect)
-                let Tour = await ReliefTour.Planned(Field: Field, From: From, To: Home)
-                let Start = ContinuousClock.now
+                var Tour = await ReliefTour.Planned(Field: Field, From: From)
+                // A clock that stops while the Mac sleeps, so that the flight does not jump on waking.
+                let Start = SuspendingClock.now
                 var Landed = false
                 while !Task.isCancelled && !Landed
                 {
-                    let Next: ReliefViewpoint?
+                    let Next: ReliefViewpoint
                     if let Landing
                     {
                         let Share = Landing.Over > .zero
@@ -154,16 +158,17 @@ final class ReliefViewportModel
                     }
                     else
                     {
-                        Next = Tour.Viewpoint(After: (ContinuousClock.now - Start) / .seconds(1))
+                        let Seconds = (SuspendingClock.now - Start) / .seconds(1)
+                        if Tour.NeedsMore(After: Seconds)
+                        {
+                            Tour = await Tour.Extended(After: Seconds)
+                        }
+                        Next = Tour.Viewpoint(After: Seconds)
                     }
-                    guard let Viewpoint = Next else
-                    {
-                        break
-                    }
-                    TourViewpoint = Viewpoint
+                    TourViewpoint = Next
                     if let OnFlight
                     {
-                        OnFlight(Viewpoint)
+                        OnFlight(Next)
                     }
                     else
                     {
@@ -173,12 +178,13 @@ final class ReliefViewportModel
                             Scene = try await MetalProcessor.Shared.PrepareRelief(Picture, Columns: Settings.Columns)
                         }
                         var Current = Settings
-                        Current.Flight = Viewpoint
+                        Current.Flight = Next
                         let Made = try await MetalProcessor.Shared.DrawRelief(Scene, Settings: Current, Width: Width, Height: Height)
                         if !Task.isCancelled
                         {
                             Preview = Made
                             FrameRateMeter.Shared.Tick()
+                            TourFrames.Tick()
                         }
                     }
                     try await Task.sleep(for: .milliseconds(OnFlight == nil ? 8 : 33))
@@ -201,7 +207,7 @@ final class ReliefViewportModel
         }
     }
 
-    /// Stops the tour by gliding from where it is to the starting view, upright, where a tour that runs to its end finishes.
+    /// Stops the tour by gliding from where it is to the starting view, upright.
     /// Calling it again while gliding finishes at once.
     /// - Parameter Over: How long the glide takes. Zero to go straight there.
     func LandTour(Over: Duration = ReliefViewportModel.LandDuration)

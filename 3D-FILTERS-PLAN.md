@@ -35,7 +35,7 @@ Taken from BumpCamG's scripts and shaders as they are on disk, including the unc
 
 | Setting | Values | Default |
 |---|---|---|
-| Shape | Blocks, Spheres, Cones, Pyramids, Cylinders, Rings, Squares, Circles, Triangles, Diamonds, Hexagons, Stars, Hue Pointers, Wireframe, Filled Wireframe | Blocks |
+| Shape | Blocks, Spheres, Cones, Floating Cones, Pyramids, Domed Pyramids, Cylinders, Domed Cylinders, Pointed Cylinders, Rings, Squares, Extruded Circles, Triangles, Diamonds, Hexagons, Stars, Hue Pointers, Wireframe, Filled Wireframe | Blocks |
 | Columns | 16, 32, 48, 64, 96, 128, 192 (rows follow the source's aspect ratio) | 64 |
 | Shape size | 0.2 to 1.2 | 0.95 |
 | Height from | None, Brightness, Red, Green, Blue, Saturation, Colorfulness, Hue | Brightness |

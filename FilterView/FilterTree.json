@@ -1598,11 +1598,15 @@
                                 { "Title": "Blocks", "Value": "Blocks" },
                                 { "Title": "Spheres", "Value": "Spheres" },
                                 { "Title": "Cones", "Value": "Cones" },
+                                { "Title": "Floating Cones", "Value": "Floating Cones" },
                                 { "Title": "Pyramids", "Value": "Pyramids" },
+                                { "Title": "Domed Pyramids", "Value": "Domed Pyramids" },
                                 { "Title": "Cylinders", "Value": "Cylinders" },
+                                { "Title": "Domed Cylinders", "Value": "Domed Cylinders" },
+                                { "Title": "Pointed Cylinders", "Value": "Pointed Cylinders" },
                                 { "Title": "Rings", "Value": "Rings" },
                                 { "Title": "Squares", "Value": "Squares" },
-                                { "Title": "Circles", "Value": "Circles" },
+                                { "Title": "Extruded Circles", "Value": "Circles" },
                                 { "Title": "Triangles", "Value": "Triangles" },
                                 { "Title": "Diamonds", "Value": "Diamonds" },
                                 { "Title": "Hexagons", "Value": "Hexagons" },
@@ -1624,7 +1628,7 @@
                                 { "Title": "192", "Value": "192" }
                             ]
                         },
-                        { "Key": "SHAPESIZE", "Title": "Shape Size", "Type": "Slider", "Min": 0.2, "Max": 1.2, "Step": 0.01, "Default": "0.95", "EnabledWhen": { "Key": "SHAPE", "Values": ["Blocks", "Spheres", "Cones", "Pyramids", "Cylinders", "Rings", "Squares", "Circles", "Triangles", "Diamonds", "Hexagons", "Stars", "Hue Pointers"] } },
+                        { "Key": "SHAPESIZE", "Title": "Shape Size", "Type": "Slider", "Min": 0.2, "Max": 1.2, "Step": 0.01, "Default": "0.95", "EnabledWhen": { "Key": "SHAPE", "Values": ["Blocks", "Spheres", "Cones", "Floating Cones", "Pyramids", "Domed Pyramids", "Cylinders", "Domed Cylinders", "Pointed Cylinders", "Rings", "Squares", "Circles", "Triangles", "Diamonds", "Hexagons", "Stars", "Hue Pointers"] } },
                         {
                             "Key": "HEIGHTFROM", "Title": "Height From", "Type": "Choice", "Default": "BRIGHTNESS",
                             "Choices": [

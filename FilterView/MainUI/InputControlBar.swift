@@ -43,6 +43,8 @@ struct InputControlBar: View
     var OnReset: () -> Void
     /// Called when the user chooses the demo pattern.
     var OnDemo: () -> Void = {}
+    /// Called when the user chooses a test image from the Load button's menu.
+    var OnTestImage: (TestImage) -> Void = { _ in }
     /// Called when the user chooses Save as JPEG. Must prepare `ExportDocument` and set `ShowExporter`.
     var OnSaveJPEG: () async -> Void = {}
     /// Called when the user chooses Save Frame as JPEG.
@@ -190,11 +192,33 @@ struct InputControlBar: View
                 Spacer()
                 if InputSource == .Image
                 {
-                    Button("Load")
+                    // Clicking chooses files; the menu also offers the built-in test images.
+                    Menu("Load")
+                    {
+                        Button("Choose Files…")
+                        {
+                            ShowImporter = true
+                        }
+                        Section("Test Images")
+                        {
+                            // The built-in picture, the same one Reset Image goes back to.
+                            Button("Cat Photo", action: OnReset)
+                            ForEach(TestImage.allCases)
+                            {
+                                Test in
+                                Button(Test.rawValue)
+                                {
+                                    OnTestImage(Test)
+                                }
+                            }
+                        }
+                    }
+                    primaryAction:
                     {
                         ShowImporter = true
                     }
-                    .help("Choose one image, or several to work on them as a batch")
+                    .fixedSize()
+                    .help("Choose one image, or several to work on them as a batch. The menu has test images.")
                     .fileImporter(isPresented: $ShowImporter, allowedContentTypes: [.image], allowsMultipleSelection: true)
                     {
                         Result in

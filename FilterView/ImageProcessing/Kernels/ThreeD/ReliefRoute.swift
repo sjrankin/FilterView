@@ -22,7 +22,7 @@
 import Foundation
 import simd
 
-/// The tour's flight over the grid, planned in full beforehand: evenly spaced places, so that moving along them is a constant speed,
+/// The tour's flight over the grid, planned well ahead of the camera and added to as it goes: evenly spaced places, so that moving along them is a constant speed,
 /// with the heading and altitude at each. It is steered like a vehicle with a smallest turning circle, so that changes of course
 /// are wide arcs and never reversals. As in BumpCamG.
 nonisolated struct ReliefRoute: Sendable
@@ -36,7 +36,7 @@ nonisolated struct ReliefRoute: Sendable
     /// How far along the route, ahead and behind, shapes are cleared. This also sets how gently the altitude changes.
     static let Lookahead: Float = 3
     /// Height kept above the shapes.
-    static let Lift: Float = 0.4
+    static let Lift: Float = 1.6
     /// The most routes tried in looking for one that flies over every region.
     static let Attempts = 40
 
@@ -44,22 +44,31 @@ nonisolated struct ReliefRoute: Sendable
     /// In radians.
     private(set) var Headings = [Float]()
     private(set) var Altitudes = [Float]()
+    /// What steering carries from one stretch of the route to the next.
+    private var TurnRate: Float = 0
+    private var Visited = Set<Int>()
+    private var WantHigh = true
 
     /// Plans a flight lasting `Seconds` which goes from region to region until all have been visited, and again. Destinations are
     /// sometimes given up, leaving a region unseen, so routes are tried until one flies over them all.
     init(Field: ReliefHeightField, Seconds: Float, Using Generator: inout some RandomNumberGenerator)
     {
         let Count = Int((ReliefRoute.Speed * Seconds / ReliefRoute.Step).rounded())
-        var Best: (Places: [SIMD2<Float>], Headings: [Float], Seen: Int)? = nil
+        var Best: (Places: [SIMD2<Float>], Headings: [Float], TurnRate: Float, Visited: Set<Int>, WantHigh: Bool,
+                   Seen: Int)? = nil
         for _ in 0 ..< ReliefRoute.Attempts
         {
             Places = []
             Headings = []
+            TurnRate = 0
+            Visited = []
+            WantHigh = true
+            Start(Field: Field, Using: &Generator)
             Steer(Field: Field, Count: Count, Using: &Generator)
             let Seen = ReliefRoute.RegionsSeen(Places, HalfExtent: Field.HalfExtent)
             if Seen > (Best?.Seen ?? 0)
             {
-                Best = (Places, Headings, Seen)
+                Best = (Places, Headings, TurnRate, Visited, WantHigh, Seen)
             }
             if Seen == ReliefHeightField.RegionColumns * ReliefHeightField.RegionRows
             {
@@ -68,6 +77,22 @@ nonisolated struct ReliefRoute: Sendable
         }
         Places = Best?.Places ?? Places
         Headings = Best?.Headings ?? Headings
+        TurnRate = Best?.TurnRate ?? TurnRate
+        Visited = Best?.Visited ?? Visited
+        WantHigh = Best?.WantHigh ?? WantHigh
+        SetAltitudes(Field: Field)
+    }
+
+    /// Flies on from the end of the route for `Seconds` more, without a break in course or speed. Altitudes within `Lookahead`
+    /// or so of the old end may change, so this is to be done while the camera is well short of it.
+    /// - Parameter Dropping: Places to forget from the start of the route, which keeps a long flight from growing without end.
+    mutating func Extend(Field: ReliefHeightField, Seconds: Float, Dropping: Int = 0, Using Generator: inout some RandomNumberGenerator)
+    {
+        let Dropped = min(max(Dropping, 0), max(Places.count - 1, 0))
+        Places.removeFirst(Dropped)
+        Headings.removeFirst(Dropped)
+        Steer(Field: Field, Count: Places.count + Int((ReliefRoute.Speed * Seconds / ReliefRoute.Step).rounded()),
+              Using: &Generator)
         SetAltitudes(Field: Field)
     }
 
@@ -94,6 +119,14 @@ nonisolated struct ReliefRoute: Sendable
         return simd_distance(Spot, Place + Side) > Radius && simd_distance(Spot, Place - Side) > Radius
     }
 
+    /// Puts the first place on the route.
+    private mutating func Start(Field: ReliefHeightField, Using Generator: inout some RandomNumberGenerator)
+    {
+        Places.append(Field.BestSpot(Region: 0, WantHigh: false, Using: &Generator))
+        Headings.append(Float.random(in: -.pi ... .pi, using: &Generator))
+    }
+
+    /// Flies on from the last place until there are `Count` of them.
     private mutating func Steer(Field: ReliefHeightField, Count: Int, Using Generator: inout some RandomNumberGenerator)
     {
         let RegionCount = ReliefHeightField.RegionColumns * ReliefHeightField.RegionRows
@@ -101,14 +134,11 @@ nonisolated struct ReliefRoute: Sendable
         // The most the rate of turning changes in one step.
         let TurnEase = MostTurn * 0.02
         let Bounds = Field.HalfExtent * 0.95
-        var Visited = Set<Int>()
-        var TurnRate: Float = 0
-        var WantHigh = true
-
-        var Place = Field.BestSpot(Region: 0, WantHigh: false, Using: &Generator)
-        var Heading = Float.random(in: -.pi ... .pi, using: &Generator)
-        Places.append(Place)
-        Headings.append(Heading)
+        guard var Place = Places.last,
+              var Heading = Headings.last else
+        {
+            return
+        }
         // A limit on destinations, in case none can be flown toward.
         var Tries = 0
         while Places.count < Count && Tries < Count

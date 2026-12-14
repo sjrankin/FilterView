@@ -22,19 +22,23 @@
 import Foundation
 import simd
 
-/// The whole tour: a glide from where the camera was to the start of the route, a low flight along it, and a glide back to the
-/// starting view. In flight the camera looks down at the picture, and turns back toward its middle near the edges, so that it does
+/// The tour: a glide from where the camera was to the start of the route, then a low flight along it that goes on until it is
+/// stopped, with more of the route planned as the camera nears its end. In flight the camera looks down at the picture, and turns back toward its middle near the edges, so that it does
 /// not look past them. (BumpCamG looks level, straight ahead.)
 nonisolated struct ReliefTour: Sendable
 {
-    /// Length of the flight along the route.
-    static let FlightSeconds: Double = 240
-    /// Length of the glides to and from the route.
+    /// Length of each stretch of route planned.
+    static let StretchSeconds: Double = 240
+    /// More is planned when less than this much of the route is left.
+    static let PlanAheadSeconds: Double = 60
+    /// Route kept behind the camera. The rest is forgotten.
+    static let KeptSeconds: Double = 30
+    /// Length of the glide to the route.
     static let GlideSeconds: Double = 2.5
     /// How far in front of the camera it looks.
     static let LookDistance: Float = 3
     /// The most and least the camera looks below level in flight, in radians.
-    static let MostTilt: Float = 38 * .pi / 180
+    static let MostTilt: Float = 46 * .pi / 180
     static let LeastTilt: Float = 8 * .pi / 180
     /// The fastest the camera turns its gaze, in radians per second.
     static let GazeRate: Float = 50 * .pi / 180
@@ -42,62 +46,83 @@ nonisolated struct ReliefTour: Sendable
     static let GazeAhead: Float = 0.2
     static let GazeInward: Float = 0.75
 
-    let Route: ReliefRoute
+    private(set) var Route: ReliefRoute
     /// The way the camera looks across the picture at each of the route's places, in radians. It follows the course, but not past
     /// the edges.
-    let Gazes: [Float]
+    private(set) var Gazes: [Float]
+    /// Places forgotten from the start of the route.
+    private(set) var Dropped = 0
+    private let Field: ReliefHeightField
     /// Half the width and height of the grid flown over.
     private let HalfExtent: SIMD2<Float>
     let Start: ReliefViewpoint
-    let End: ReliefViewpoint
 
-    /// Length of the whole tour.
-    static var Seconds: Double
-    {
-        GlideSeconds + FlightSeconds + GlideSeconds
-    }
-
-    init(Field: ReliefHeightField, From Start: ReliefViewpoint, To End: ReliefViewpoint,
+    init(Field: ReliefHeightField, From Start: ReliefViewpoint,
          Using Generator: inout some RandomNumberGenerator)
     {
-        Route = ReliefRoute(Field: Field, Seconds: Float(ReliefTour.FlightSeconds), Using: &Generator)
+        Route = ReliefRoute(Field: Field, Seconds: Float(ReliefTour.StretchSeconds), Using: &Generator)
         Gazes = ReliefTour.Gazes(Route, HalfExtent: Field.HalfExtent)
         HalfExtent = Field.HalfExtent
         self.Start = Start
-        self.End = End
+        self.Field = Field
     }
 
     /// Plans a tour with a route of its own, away from the main actor.
-    @concurrent static func Planned(Field: ReliefHeightField, From Start: ReliefViewpoint, To End: ReliefViewpoint) async -> ReliefTour
+    @concurrent static func Planned(Field: ReliefHeightField, From Start: ReliefViewpoint) async -> ReliefTour
     {
         var Generator = SystemRandomNumberGenerator()
-        return ReliefTour(Field: Field, From: Start, To: End, Using: &Generator)
+        return ReliefTour(Field: Field, From: Start, Using: &Generator)
     }
 
-    /// Where the camera is a number of seconds after the start. `nil` once the tour is over.
-    func Viewpoint(After Seconds: Double) -> ReliefViewpoint?
+    /// Places flown each second.
+    private static let Rate = Double(ReliefRoute.Speed / ReliefRoute.Step)
+
+    /// The camera's place along the whole flight, counting forgotten places, a number of seconds after the start.
+    private static func Flown(_ Seconds: Double) -> Double
     {
-        if Seconds >= ReliefTour.Seconds
-        {
-            return nil
-        }
+        max(Seconds - GlideSeconds, 0) * Rate
+    }
+
+    /// True when the camera is near enough to the end of the route that more should be planned.
+    func NeedsMore(After Seconds: Double) -> Bool
+    {
+        Double(Dropped + Route.Places.count) - ReliefTour.Flown(Seconds) < ReliefTour.PlanAheadSeconds * ReliefTour.Rate
+    }
+
+    /// Plans another stretch of route, and forgets what is well behind the camera.
+    mutating func Extend(After Seconds: Double, Using Generator: inout some RandomNumberGenerator)
+    {
+        let Behind = Int(ReliefTour.Flown(Seconds) - ReliefTour.KeptSeconds * ReliefTour.Rate) - Dropped
+        let Dropping = min(max(Behind, 0), max(Route.Places.count - 1, 0))
+        Route.Extend(Field: Field, Seconds: Float(ReliefTour.StretchSeconds), Dropping: Dropping, Using: &Generator)
+        Dropped += Dropping
+        Gazes = ReliefTour.Gazes(Route, HalfExtent: HalfExtent)
+    }
+
+    /// `Extend(After:Using:)` away from the main actor.
+    @concurrent func Extended(After Seconds: Double) async -> ReliefTour
+    {
+        var Generator = SystemRandomNumberGenerator()
+        var Longer = self
+        Longer.Extend(After: Seconds, Using: &Generator)
+        return Longer
+    }
+
+    /// Where the camera is a number of seconds after the start.
+    func Viewpoint(After Seconds: Double) -> ReliefViewpoint
+    {
         if Seconds < ReliefTour.GlideSeconds
         {
             return Start.Toward(Along(0), Share: ReliefTour.Eased(Seconds / ReliefTour.GlideSeconds))
         }
-        let Flown = Seconds - ReliefTour.GlideSeconds
-        if Flown < ReliefTour.FlightSeconds
-        {
-            return Along(Flown / ReliefTour.FlightSeconds)
-        }
-        return Along(1).Toward(End, Share: ReliefTour.Eased((Flown - ReliefTour.FlightSeconds) / ReliefTour.GlideSeconds))
+        return Along(ReliefTour.Flown(Seconds) - Double(Dropped))
     }
 
-    /// The viewpoint a share of the way along the route.
-    private func Along(_ Share: Double) -> ReliefViewpoint
+    /// The viewpoint a number of places along the route that is kept.
+    private func Along(_ Places: Double) -> ReliefViewpoint
     {
         let Last = Route.Places.count - 1
-        let Position = min(max(Share, 0), 1) * Double(Last)
+        let Position = min(max(Places, 0), Double(Last))
         let Index = max(min(Int(Position), Last - 1), 0)
         let Next = min(Index + 1, Last)
         let Part = Float(Position - Double(Index))

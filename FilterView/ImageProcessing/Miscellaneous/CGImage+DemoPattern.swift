@@ -27,25 +27,37 @@ nonisolated extension CGImage
     /// A colorful gradient with a bright disc, to try filters on. The same as BumpCamG's demo pattern.
     static func DemoPattern(Width: Int = 1280, Height: Int = 720) -> CGImage?
     {
+        Drawn(Width: Width, Height: Height)
+        {
+            X, Y in
+            let U = Double(X) / Double(Width)
+            let V = Double(Y) / Double(Height)
+            var Color = SIMD3(0.5 + 0.5 * sin(U * 7 + V * 3),
+                              0.5 + 0.5 * sin(U * 4 - V * 6 + 2),
+                              0.5 + 0.5 * sin(U * 2 + V * 9 + 4))
+            // The disc, with a soft edge.
+            let Distance = hypot(U - 0.5, (V - 0.5) * 0.5625)
+            let Edge = min(max((Distance - 0.18) / 0.02, 0), 1)
+            let Disc = 1 - Edge * Edge * (3 - 2 * Edge)
+            Color += (SIMD3(repeating: 1) - Color) * Disc
+            return Color
+        }
+    }
+
+    /// An opaque sRGB picture made one pixel at a time.
+    /// - Parameter Color: The color of the pixel at a column and a row, with channels from 0 to 1. Row 0 is the top.
+    static func Drawn(Width: Int, Height: Int, Color: (_ X: Int, _ Y: Int) -> SIMD3<Double>) -> CGImage?
+    {
         var Bytes = [UInt8](repeating: 255, count: Width * Height * 4)
         for Y in 0 ..< Height
         {
             for X in 0 ..< Width
             {
-                let U = Double(X) / Double(Width)
-                let V = Double(Y) / Double(Height)
-                var Color = SIMD3(0.5 + 0.5 * sin(U * 7 + V * 3),
-                                  0.5 + 0.5 * sin(U * 4 - V * 6 + 2),
-                                  0.5 + 0.5 * sin(U * 2 + V * 9 + 4))
-                // The disc, with a soft edge.
-                let Distance = hypot(U - 0.5, (V - 0.5) * 0.5625)
-                let Edge = min(max((Distance - 0.18) / 0.02, 0), 1)
-                let Disc = 1 - Edge * Edge * (3 - 2 * Edge)
-                Color += (SIMD3(repeating: 1) - Color) * Disc
+                let Pixel = Color(X, Y)
                 let Start = (Y * Width + X) * 4
-                Bytes[Start] = UInt8((Color.x * 255).rounded())
-                Bytes[Start + 1] = UInt8((Color.y * 255).rounded())
-                Bytes[Start + 2] = UInt8((Color.z * 255).rounded())
+                Bytes[Start] = UInt8((Pixel.x * 255).rounded())
+                Bytes[Start + 1] = UInt8((Pixel.y * 255).rounded())
+                Bytes[Start + 2] = UInt8((Pixel.z * 255).rounded())
             }
         }
         guard let Provider = CGDataProvider(data: Data(Bytes) as CFData),

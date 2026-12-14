@@ -256,6 +256,7 @@ struct MainUI: View
                                         CanReset: SourceName != "Built-in" || InputSource != .Image || Batch.IsActive,
                                         OnReset: ResetToBuiltInImage,
                                         OnDemo: UseDemoPattern,
+                                        OnTestImage: UseTestImage,
                                         OnSaveJPEG: PrepareJPEGExport,
                                         OnSaveFrameJPEG: SaveLiveFrameAsJPEG,
                                         OnTakePhoto: { ShowCamera = true },

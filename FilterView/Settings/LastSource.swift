@@ -26,4 +26,5 @@ enum LastSource: Equatable
 {
     case File(URL)
     case DemoPattern
+    case Test(TestImage)
 }

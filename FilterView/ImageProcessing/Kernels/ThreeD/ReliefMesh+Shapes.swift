@@ -35,14 +35,31 @@ nonisolated extension ReliefMesh
             case .Spheres:
                 return Sphere(Segments: 20, Rings: 10)
 
-            case .Cones:
+            case .Cones, .FloatingCones:
                 return Cylinder(TopRadius: 0, Segments: 24)
 
             case .Pyramids:
                 return Cylinder(TopRadius: 0, Segments: 4, Turn: .pi / 4)
 
+            case .DomedPyramids:
+                return DomedPyramid(Segments: 24, Rings: 8)
+
             case .Cylinders:
                 return Cylinder(TopRadius: 0.5, Segments: 24)
+
+            case .DomedCylinders:
+                // A half ball, from its rim to its top.
+                return CappedCylinder(Segments: 24, Cap: (0 ... 8).map
+                {
+                    let Up = Float($0) / 8 * .pi / 2
+                    return CapPoint(Radius: 0.5 * cos(Up), Above: 0.5 * sin(Up), Slope: SIMD2(cos(Up), sin(Up)))
+                })
+
+            case .PointedCylinders:
+                // A cone as tall as its radius, so its sides slope at 45 degrees.
+                let Slope = simd_normalize(SIMD2<Float>(1, 1))
+                return CappedCylinder(Segments: 24, Cap: [CapPoint(Radius: 0.5, Above: 0, Slope: Slope),
+                                                          CapPoint(Radius: 0, Above: 0.5, Slope: Slope)])
 
             case .Rings:
                 return Prism(Outline: Polygon(32), Hole: Polygon(32, Radius: 0.3), Smooth: true)
@@ -50,7 +67,7 @@ nonisolated extension ReliefMesh
             case .Squares:
                 return Square()
 
-            case .Circles:
+            case .ExtrudedCircles:
                 return Prism(Outline: Polygon(32), Smooth: true)
 
             case .Triangles:
@@ -173,6 +190,105 @@ nonisolated extension ReliefMesh
                     let Place = Side(Corner, Radius, Z).Position
                     Made.append(Vertex(SIMD3(Place.x, Place.y, Place.z), Normal))
                 }
+            }
+        }
+        return ReliefMesh(Triangles: Made)
+    }
+
+    /// A point on the outline of a cylinder's cap, seen from the side.
+    private struct CapPoint
+    {
+        var Radius: Float
+        /// Height above the end of the cylinder.
+        var Above: Float
+        /// The way the surface faces: outward, then upward.
+        var Slope: SIMD2<Float>
+    }
+
+    /// A cylinder of radius 0.5 and length 1 along Z, with a cap on the end. The shader stretches the cylinder to the height
+    /// wanted and keeps the cap's proportions, so the two are described apart: a position's `w` is how far it is above the end
+    /// of the cylinder, in diameters. A normal's `w` is the cap's height in diameters, negative on the body's vertices and
+    /// positive on the cap's.
+    /// - Parameter Cap: The cap's outline, from its rim to its top, which is 0.5 above the cylinder.
+    private static func CappedCylinder(Segments: Int, Cap: [CapPoint]) -> ReliefMesh
+    {
+        func Outward(_ Segment: Int) -> SIMD3<Float>
+        {
+            let Angle = Float(Segment) / Float(Segments) * 2 * .pi
+            return SIMD3(cos(Angle), sin(Angle), 0)
+        }
+        func Point(_ Segment: Int, Radius: Float, Z: Float, Above: Float, Normal: SIMD3<Float>,
+                   Mark: Float = -0.5) -> ReliefVertex
+        {
+            let Place = Outward(Segment) * Radius
+            return ReliefVertex(Position: SIMD4(Place.x, Place.y, Z, Above), Normal: SIMD4(Normal, Mark))
+        }
+        func OnCap(_ Level: CapPoint, _ Segment: Int) -> ReliefVertex
+        {
+            Point(Segment, Radius: Level.Radius, Z: 0.5, Above: Level.Above,
+                  Normal: Outward(Segment) * Level.Slope.x + SIMD3(0, 0, Level.Slope.y), Mark: 0.5)
+        }
+        let Down = SIMD3<Float>(0, 0, -1)
+        var Made = [ReliefVertex]()
+        for Segment in 0 ..< Segments
+        {
+            let Next = Segment + 1
+            Made += Face(Point(Segment, Radius: 0.5, Z: -0.5, Above: 0, Normal: Outward(Segment)),
+                         Point(Next, Radius: 0.5, Z: -0.5, Above: 0, Normal: Outward(Next)),
+                         Point(Next, Radius: 0.5, Z: 0.5, Above: 0, Normal: Outward(Next)),
+                         Point(Segment, Radius: 0.5, Z: 0.5, Above: 0, Normal: Outward(Segment)))
+            // The floor end.
+            Made.append(Point(Segment, Radius: 0, Z: -0.5, Above: 0, Normal: Down))
+            Made.append(Point(Segment, Radius: 0.5, Z: -0.5, Above: 0, Normal: Down))
+            Made.append(Point(Next, Radius: 0.5, Z: -0.5, Above: 0, Normal: Down))
+            for (Lower, Upper) in zip(Cap, Cap.dropFirst())
+            {
+                Made += Face(OnCap(Lower, Segment), OnCap(Lower, Next), OnCap(Upper, Next), OnCap(Upper, Segment))
+            }
+        }
+        return ReliefMesh(Triangles: Made)
+    }
+
+    /// A square base of side 1 tapering over a length of 1 along Z to a square of half that side, which carries a half ball as
+    /// wide as itself. Its vertices are marked as a capped cylinder's are.
+    private static func DomedPyramid(Segments: Int, Rings: Int) -> ReliefMesh
+    {
+        let TopHalf: Float = 0.25
+        let Mark = TopHalf
+        // The four corners of a square at a height, counterclockwise.
+        func Corners(_ Half: Float, _ Z: Float) -> [SIMD3<Float>]
+        {
+            [SIMD3(Half, -Half, Z), SIMD3(Half, Half, Z), SIMD3(-Half, Half, Z), SIMD3(-Half, -Half, Z)]
+        }
+        func Flat(_ Places: [SIMD3<Float>], _ Normal: SIMD3<Float>) -> [ReliefVertex]
+        {
+            let Made = Places.map{ReliefVertex(Position: SIMD4($0, 0), Normal: SIMD4(Normal, -Mark))}
+            return Face(Made[0], Made[1], Made[2], Made[3])
+        }
+        let Base = Corners(0.5, -0.5)
+        let Top = Corners(TopHalf, 0.5)
+        var Made = Flat(Base, SIMD3(0, 0, -1)) + Flat(Top, SIMD3(0, 0, 1))
+        for Side in 0 ..< 4
+        {
+            let Next = (Side + 1) % 4
+            let Angle = Float(Side) * .pi / 2
+            // Each side leans in as far as the square shrinks over its length.
+            let Normal = simd_normalize(SIMD3(cos(Angle), sin(Angle), 0.5 - TopHalf))
+            Made += Flat([Base[Side], Base[Next], Top[Next], Top[Side]], Normal)
+        }
+        func Dome(_ Ring: Int, _ Segment: Int) -> ReliefVertex
+        {
+            let Up = Float(Ring) / Float(Rings) * .pi / 2
+            let Around = Float(Segment) / Float(Segments) * 2 * .pi
+            let Normal = SIMD3(cos(Around) * cos(Up), sin(Around) * cos(Up), sin(Up))
+            return ReliefVertex(Position: SIMD4(Normal.x * TopHalf, Normal.y * TopHalf, 0.5, Normal.z * TopHalf),
+                                Normal: SIMD4(Normal, Mark))
+        }
+        for Segment in 0 ..< Segments
+        {
+            for Ring in 0 ..< Rings
+            {
+                Made += Face(Dome(Ring, Segment), Dome(Ring, Segment + 1), Dome(Ring + 1, Segment + 1), Dome(Ring + 1, Segment))
             }
         }
         return ReliefMesh(Triangles: Made)

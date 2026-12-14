@@ -26,6 +26,7 @@ struct LastSourceStore
 {
     static let BookmarkKey = "LastSource.Bookmark"
     static let DemoKey = "LastSource.Demo"
+    static let TestKey = "LastSource.TestImage"
 
     var Defaults: UserDefaults = .standard
 
@@ -53,10 +54,17 @@ struct LastSourceStore
         Defaults.set(true, forKey: LastSourceStore.DemoKey)
     }
 
+    func Save(Test: TestImage)
+    {
+        Clear()
+        Defaults.set(Test.rawValue, forKey: LastSourceStore.TestKey)
+    }
+
     func Clear()
     {
         Defaults.removeObject(forKey: LastSourceStore.BookmarkKey)
         Defaults.removeObject(forKey: LastSourceStore.DemoKey)
+        Defaults.removeObject(forKey: LastSourceStore.TestKey)
     }
 
     /// - Returns: What was remembered. `nil` if nothing was, or the file can no longer be found.
@@ -65,6 +73,10 @@ struct LastSourceStore
         if Defaults.bool(forKey: LastSourceStore.DemoKey)
         {
             return .DemoPattern
+        }
+        if let Test = Defaults.string(forKey: LastSourceStore.TestKey).flatMap(TestImage.init(rawValue:))
+        {
+            return .Test(Test)
         }
         var Stale = false
         guard let Bookmark = Defaults.data(forKey: LastSourceStore.BookmarkKey),

@@ -27,11 +27,20 @@ nonisolated enum ReliefShape: String, CaseIterable, Sendable
     case Blocks = "Blocks"
     case Spheres = "Spheres"
     case Cones = "Cones"
+    /// Cones of one size, lifted to their heights instead of standing on the floor.
+    case FloatingCones = "Floating Cones"
     case Pyramids = "Pyramids"
+    /// Pyramids standing on the floor, cut off near the top and capped with a half ball.
+    case DomedPyramids = "Domed Pyramids"
     case Cylinders = "Cylinders"
+    /// Cylinders standing on the floor, each topped by a half ball.
+    case DomedCylinders = "Domed Cylinders"
+    /// Cylinders standing on the floor, each topped by a cone.
+    case PointedCylinders = "Pointed Cylinders"
     case Rings = "Rings"
     case Squares = "Squares"
-    case Circles = "Circles"
+    /// Shown as "Extruded Circles". The raw value is older, and is kept so that saved settings and pipelines still work.
+    case ExtrudedCircles = "Circles"
     case Triangles = "Triangles"
     case Diamonds = "Diamonds"
     case Hexagons = "Hexagons"
@@ -48,10 +57,10 @@ nonisolated enum ReliefShape: String, CaseIterable, Sendable
     {
         switch self
         {
-            case .Blocks, .Rings, .Circles, .Triangles, .Diamonds, .Hexagons, .Stars, .HuePointers:
+            case .Blocks, .Cones, .DomedCylinders, .PointedCylinders, .DomedPyramids, .Rings, .ExtrudedCircles, .Triangles, .Diamonds, .Hexagons, .Stars, .HuePointers:
                 return true
 
-            case .Spheres, .Cones, .Pyramids, .Cylinders, .Squares, .Wireframe, .FilledWireframe:
+            case .Spheres, .FloatingCones, .Pyramids, .Cylinders, .Squares, .Wireframe, .FilledWireframe:
                 return false
         }
     }

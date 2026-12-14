@@ -78,9 +78,35 @@ struct ReliefViewport<Content: View>: View
                     .accessibilityHint("Drag to rotate. The Rotate and Tilt options also turn the view.")
                     .accessibilityAction(named: "Reset View") { Handle(.Reset) }
             }
+            .overlay(alignment: .bottomLeading)
+            {
+                if Model.IsTouring
+                {
+                    // Refreshed twice a second. The meter counts the pictures of the last second.
+                    TimelineView(.periodic(from: .now, by: 0.5))
+                    {
+                        _ in
+                        Text("\(Model.TourFrames.Rate()) FPS")
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .ReliefPill()
+                            .padding()
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            // Live video's tour is drawn elsewhere, so its pictures are counted as they appear.
+            .onChange(of: Screen?.Serial)
+            {
+                if Model.IsTouring && Source == nil
+                {
+                    Model.TourFrames.Tick()
+                }
+            }
             .overlay(alignment: .bottomTrailing)
             {
-                HStack
+                // Wider than the space between an icon and its title, so each pair reads as one button.
+                HStack(spacing: 20)
                 {
                     Button(Model.IsTouring ? "Stop Tour" : "Tour", systemImage: Model.IsTouring ? "stop.fill" : "airplane")
                     {
@@ -105,15 +131,16 @@ struct ReliefViewport<Content: View>: View
                             Recorder.Start(Preview: { [Model] in Model.Preview })
                         }
                     }
-                    .tint(Recorder.IsRecording ? .red : nil)
+                    .foregroundStyle(Recorder.IsRecording ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     Button("Reset View", systemImage: "arrow.counterclockwise")
                     {
                         Handle(.Reset)
                     }
                 }
-                .buttonStyle(.bordered)
-                // The buttons lie on the black around the picture.
-                .environment(\.colorScheme, .dark)
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+                // One translucent pill behind all of them, so they stay readable over the picture.
+                .ReliefPill()
                 .padding()
             }
             .onGeometryChange(for: CGSize.self, of: { $0.size })
@@ -394,5 +421,18 @@ struct ReliefViewport<Content: View>: View
             Gliding = nil
             Save()
         }
+    }
+}
+
+private extension View
+{
+    /// The translucent pill behind what lies over the 3D view.
+    func ReliefPill() -> some View
+    {
+        padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: .capsule)
+            // The pill lies on the black around the picture.
+            .environment(\.colorScheme, .dark)
     }
 }

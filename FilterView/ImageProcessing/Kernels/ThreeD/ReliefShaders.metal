@@ -189,8 +189,23 @@ vertex ReliefFragment ReliefVertexStage(const device ReliefVertex *Vertices [[bu
     if (Uniforms.Height.w > 0.5)
     {
         // From the floor up to its height, with a little thickness even when that is nothing.
-        Point.xy *= Side * Uniforms.Grid.w;
-        Point.z = (Point.z + 0.5) * max(Height, Side * 0.1);
+        float Across = Side * Uniforms.Grid.w;
+        float Tall = max(Height, Side * 0.1);
+        // A capped shape ends in a half ball or cone, which keeps its proportions and is flattened only when the whole shape is
+        // shorter than it is. A normal's w is the cap's height as a share of the shape's width: negative on the body, positive on
+        // the cap, and 0 for shapes without one. A position's w is the height above the body, also as a share of the width.
+        float Mark = Vertices[Vertex].Normal.w;
+        float Full = abs(Mark) * Across;
+        // The body always keeps a little height: with none, a pyramid's faces would lie on each other and flicker.
+        float Cap = min(Tall - Side * 0.03, Full);
+        float Flat = Full > 0.0 ? Cap / Full : 1.0;
+        float Body = Tall - Cap;
+        Point.xy *= Across;
+        Point.z = (Point.z + 0.5) * Body + Vertices[Vertex].Position.w * Across * Flat;
+        // Stretching tilts sloping surfaces, such as a cone's, so their normals are scaled the opposite way. A cap is scaled
+        // evenly apart from any flattening.
+        Normal = normalize(Mark > 0.0 ? Normal / float3(1.0, 1.0, Flat)
+                                      : Normal / float3(Across, Across, Body));
     }
     else
     {

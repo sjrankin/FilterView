@@ -53,11 +53,28 @@ extension MainUI
         {
             return
         }
-        Batch.Clear()
         LastSourceStore().SaveDemoPattern()
-        SetSource(ImageUtility.CGImageToImage(Pattern))
-        SourceName = "Demo pattern"
-        SourceSize = CGSize(width: Pattern.width, height: Pattern.height)
+        UseGenerated(Pattern, Named: "Demo pattern")
+    }
+
+    /// Uses one of the built-in test pictures as the source image.
+    func UseTestImage(_ Test: TestImage)
+    {
+        guard let Picture = Test.Picture() else
+        {
+            return
+        }
+        LastSourceStore().Save(Test: Test)
+        UseGenerated(Picture, Named: Test.rawValue)
+    }
+
+    /// Makes a picture drawn by the app the source image.
+    private func UseGenerated(_ Picture: CGImage, Named Name: String)
+    {
+        Batch.Clear()
+        SetSource(ImageUtility.CGImageToImage(Picture))
+        SourceName = Name
+        SourceSize = CGSize(width: Picture.width, height: Picture.height)
         SourceID = UUID()
         InputSource = .Image
     }
@@ -72,6 +89,9 @@ extension MainUI
 
             case .DemoPattern:
                 UseDemoPattern()
+
+            case .Test(let Test):
+                UseTestImage(Test)
 
             case nil:
                 ApplyFlip()

@@ -100,6 +100,58 @@ struct Grid3DTests
         #expect(try Pixel(Made, X: 0, Y: 0) == [0, 0, 255, 255])
     }
 
+    @Test func ConesStandOnTheFloorAndFloatingConesAreLifted()
+    {
+        #expect(ReliefShape.Cones.IsBar && !ReliefShape.FloatingCones.IsBar)
+        // The top of a cone is at its height; a floating one, centered there, reaches half its size higher.
+        let Red = SIMD3<Float>(1, 0, 0)
+        var Settings = ReliefSettings(Options: ["SHAPE": "Cones", "HEIGHTFROM": "RED"])
+        let Standing = ReliefHeightField.Top(Red, Settings: Settings, CellSize: 0.1)
+        Settings.Shape = .FloatingCones
+        #expect(Standing == Settings.HeightAmount)
+        #expect(ReliefHeightField.Top(Red, Settings: Settings, CellSize: 0.1) > Standing)
+    }
+
+    @Test func ADomedCylinderStandsOnTheFloorUnderAHalfBall()
+    {
+        #expect(ReliefShape.DomedCylinders.IsBar)
+        let Vertices = ReliefMesh.Make(.DomedCylinders).Triangles
+        // Every vertex gives the dome's height, and the dome's lie on a ball of the cylinder's radius.
+        #expect(Vertices.allSatisfy{abs($0.Normal.w) == 0.5})
+        let Dome = Vertices.filter{$0.Position.w > 0}
+        #expect(Dome.allSatisfy{abs(simd_length(SIMD3($0.Position.x, $0.Position.y, $0.Position.w)) - 0.5) < 0.001})
+        #expect(Dome.map{$0.Position.w}.max() == 0.5)
+    }
+
+    @Test func APointedCylinderStandsOnTheFloorUnderACone()
+    {
+        #expect(ReliefShape.PointedCylinders.IsBar)
+        let Vertices = ReliefMesh.Make(.PointedCylinders).Triangles
+        #expect(Vertices.allSatisfy{abs($0.Normal.w) == 0.5})
+        // Every cap vertex lies on a cone as tall as its radius: the farther up, the nearer the middle.
+        let Cap = Vertices.filter{$0.Position.w > 0}
+        #expect(Cap.allSatisfy{abs(simd_length(SIMD2($0.Position.x, $0.Position.y)) + $0.Position.w - 0.5) < 0.001})
+        #expect(Cap.map{$0.Position.w}.max() == 0.5)
+    }
+
+    @Test func ADomedPyramidStandsOnTheFloorUnderAHalfBall()
+    {
+        #expect(ReliefShape.DomedPyramids.IsBar)
+        let Vertices = ReliefMesh.Make(.DomedPyramids).Triangles
+        #expect(Vertices.allSatisfy{abs($0.Normal.w) == 0.25})
+        // The base fills the cell, and the dome is as wide as the square it sits on.
+        #expect(Vertices.filter{$0.Position.z == -0.5}.map{$0.Position.x}.max() == 0.5)
+        let Dome = Vertices.filter{$0.Normal.w > 0}
+        #expect(Dome.allSatisfy{abs(simd_length(SIMD3($0.Position.x, $0.Position.y, $0.Position.w)) - 0.25) < 0.001})
+        #expect(Dome.map{$0.Position.w}.max() == 0.25)
+    }
+
+    /// Settings saved before Circles was renamed hold its old name.
+    @Test func SavedCirclesAreStillExtrudedCircles()
+    {
+        #expect(ReliefSettings(Options: ["SHAPE": "Circles"]).Shape == .ExtrudedCircles)
+    }
+
     @Test(arguments: ReliefShape.allCases)
     func MeshesStayInTheirCells(Shape: ReliefShape)
     {
@@ -252,28 +304,58 @@ struct Grid3DTests
         }
     }
 
-    @Test func TheTourGlidesInFliesAndGlidesHome() throws
+    @Test func TheTourGlidesInAndFlies()
     {
         var Generator = Seeded(State: 7)
-        let Home = ReliefCamera().Viewpoint(SceneSize: SIMD2(16, 9), Aspect: 16.0 / 9.0)
         let From = ReliefCamera(Yaw: 40).Viewpoint(SceneSize: SIMD2(16, 9), Aspect: 16.0 / 9.0)
-        let Tour = ReliefTour(Field: Hills(), From: From, To: Home, Using: &Generator)
-        #expect(simd_distance(try #require(Tour.Viewpoint(After: 0)).Position, From.Position) < 0.001)
+        let Tour = ReliefTour(Field: Hills(), From: From, Using: &Generator)
+        #expect(simd_distance(Tour.Viewpoint(After: 0).Position, From.Position) < 0.001)
         // In flight the camera is right over the route, looking down at the picture, without rolling.
-        let Flying = try #require(Tour.Viewpoint(After: 2.5 + 120))
+        let Flying = Tour.Viewpoint(After: 2.5 + 120)
         let Middle = Tour.Route.Places[Tour.Route.Places.count / 2]
         #expect(simd_distance(SIMD2(Flying.Position.x, Flying.Position.y), Middle) < 0.1)
         let Forward = Flying.Orientation.act(SIMD3<Float>(0, 0, -1))
         #expect(Forward.z <= -sin(ReliefTour.LeastTilt) + 0.001 && Forward.z >= -sin(ReliefTour.MostTilt) - 0.001)
         #expect(abs(Flying.Orientation.act(SIMD3(1, 0, 0)).z) < 0.001)
-        let Ending = try #require(Tour.Viewpoint(After: ReliefTour.Seconds - 0.001))
-        #expect(simd_distance(Ending.Position, Home.Position) < 0.01)
-        #expect(Tour.Viewpoint(After: ReliefTour.Seconds) == nil)
 
         // The viewpoint survives being passed to live video as an option, and draws from there.
         let Settings = ReliefSettings(Options: ["FLIGHT": Flying.Text])
         #expect(Settings.Flight == Flying)
         #expect(ReliefSettings(Options: ["FLIGHT": ""]).Flight == nil)
+    }
+
+    /// Flown for an hour, the camera never stops or jumps, and the route it keeps does not grow.
+    @Test func TheTourGoesOnUntilStopped()
+    {
+        var Generator = Seeded(State: 7)
+        let Field = Hills()
+        var Tour = ReliefTour(Field: Field, From: ReliefCamera().Viewpoint(SceneSize: SIMD2(16, 9), Aspect: 16.0 / 9.0),
+                              Using: &Generator)
+        var Last = Tour.Viewpoint(After: ReliefTour.GlideSeconds)
+        var Extensions = 0
+        for Step in 1 ... 7200
+        {
+            let Seconds = ReliefTour.GlideSeconds + Double(Step) / 2
+            if Tour.NeedsMore(After: Seconds)
+            {
+                Tour.Extend(After: Seconds, Using: &Generator)
+                Extensions += 1
+            }
+            let Now = Tour.Viewpoint(After: Seconds)
+            // Half a second of flight, with some room for climbing and for the camera turning about the place it is over.
+            let Moved = simd_distance(SIMD2(Now.Position.x, Now.Position.y), SIMD2(Last.Position.x, Last.Position.y))
+            #expect(Moved > 0.3 && Moved < 0.6, "At \(Seconds) seconds it moved \(Moved)")
+            #expect(abs(Now.Position.z - Last.Position.z) < 0.5)
+            Last = Now
+        }
+        #expect(Extensions >= 14)
+        #expect(Tour.Route.Places.count < 6500)
+        #expect(Tour.Route.Altitudes.count == Tour.Route.Places.count && Tour.Gazes.count == Tour.Route.Places.count)
+        for (Place, Altitude) in zip(Tour.Route.Places, Tour.Route.Altitudes)
+        {
+            #expect(abs(Place.x) <= 15 && abs(Place.y) <= 11.5)
+            #expect(Altitude >= Field.Clearance(At: Place) + ReliefRoute.Lift - 0.001)
+        }
     }
 
     @Test func TheTourTurnsItsGazeGently()
@@ -309,7 +391,7 @@ struct Grid3DTests
         let Field = ReliefHeightField(Grid: Scene.Grid, Colors: Scene.Colors(), Settings: Settings)
         let Home = ReliefCamera().Viewpoint(SceneSize: Scene.Grid.SceneSize, Aspect: 16.0 / 9.0)
         var Generator = Seeded(State: Seed)
-        let Tour = ReliefTour(Field: Field, From: Home, To: Home, Using: &Generator)
+        let Tour = ReliefTour(Field: Field, From: Home, Using: &Generator)
         for Sample in 0 ..< 48
         {
             var Current = Settings
@@ -356,6 +438,8 @@ struct Grid3DTests
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(Model.Preview?.width == 200 && Model.Preview?.height == 100)
+        // The tour's frames are counted for its frames-per-second readout.
+        #expect(Model.TourFrames.Rate() > 0)
         #expect(Model.StopTour())
         #expect(!Model.IsTouring && !Model.StopTour())
 
